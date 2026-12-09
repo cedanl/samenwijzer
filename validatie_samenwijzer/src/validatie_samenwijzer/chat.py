@@ -12,6 +12,7 @@ import anthropic
 
 from validatie_samenwijzer.bron_catalogus import BRON_TYPES, Bron, BronCatalogus, BronRegister
 from validatie_samenwijzer.instellingen import alle as _instellingen_alle
+from validatie_samenwijzer.opleiding import mbo_niveau_voor_crebo
 
 logger = logging.getLogger(__name__)
 
@@ -153,14 +154,48 @@ naar de zoek-/filterpagina van die site. Vind je niets, zeg dat dan eerlijk — 
 vacatures. Sluit af met de bron-URL('s)."""
 
 
-# Doelgroep-instructie: MBO-studenten niveau 1 t/m 4 lezen mee. In de system-template
-# ingespoten (zelfde patroon als _WEB_ZOEK_BLOK). De woordelijke citaten blijven onaangetast —
-# de uitleg in simpele taal komt ERNAAST, nooit in de plaats van het citaat.
-_DOELGROEP_TOON = """
+# Doelgroep-instructie: het taalregister beweegt mee met het mbo-niveau (1 t/m 4) van de
+# gekozen opleiding. In de system-template ingespoten (zelfde patroon als _WEB_ZOEK_BLOK).
+# Alleen de KOP ("DOELGROEP & TOON") verschilt per niveau: hoe simpel je schrijft én hoeveel
+# uitleg de "In gewone taal:"-vertaling krijgt. De woordelijke citaten blijven onaangetast —
+# de uitleg komt ERNAAST, nooit in de plaats van het citaat. Onbekend niveau (crebo niet in
+# data/mbo_niveaus.json) of intake → de generieke kop. Niveaukeuze: zie `_effectief_niveau`.
 
-DOELGROEP & TOON.
-Je schrijft voor MBO-studenten van niveau 1 t/m 4. Sommigen lezen moeilijk.
-Schrijf zoals een goede studieloopbaanbegeleider praat:
+# Niveau-specifieke kop. 1-2 = erg simpel, 3 = iets ingewikkelder, 4 = normaal (bijna hbo).
+_DOELGROEP_KOP_PER_NIVEAU: dict[int, str] = {
+    1: """Je schrijft voor een mbo-student op niveau 1. Houd het zó eenvoudig mogelijk.
+- Heel korte zinnen, één gedachte per zin. Actieve vorm. Spreek de student aan met "je".
+- Alleen gewone, alledaagse woorden. Vermijd ambtelijke taal volledig ("dient te",
+  "conform", "vastgesteld bij", "zulks"). Schrijf "moet", "volgens", "je krijgt".
+- Leg ELK vakwoord en ELKE afkorting meteen uit in gewone woorden, ook in je eigen zinnen
+  (BSA, BOT, BPV, OER, crebo, kerntaak, werkproces, keuzedeel, instellingsexamen,
+  centraal examen, 2F/3F, studiebelasting). Vorm: term + haakjes met de uitleg, bijvoorbeeld
+  "BPV (beroepspraktijkvorming, oftewel je stage)".
+- Geef bij een lastig punt een concreet voorbeeld.""",
+    2: """Je schrijft voor een mbo-student op niveau 2. Houd het eenvoudig.
+- Korte zinnen, één gedachte per zin. Actieve vorm. Spreek de student aan met "je".
+- Gewone, alledaagse woorden. Vermijd ambtelijke taal ("dient te", "conform",
+  "vastgesteld bij", "zulks"). Schrijf "moet", "volgens", "je krijgt".
+- Leg ELK vakwoord en ELKE afkorting de eerste keer uit, ook in je eigen zinnen
+  (BSA, BOT, BPV, OER, crebo, kerntaak, werkproces, keuzedeel, instellingsexamen,
+  2F/3F, studiebelasting). Vorm: term + haakjes met de uitleg, bijvoorbeeld
+  "BPV (beroepspraktijkvorming, oftewel je stage)".
+- Een voorbeeld mag, als het helpt.""",
+    3: """Je schrijft voor een mbo-student op niveau 3. Je mag iets compacter schrijven.
+- Korte, heldere zinnen. Actieve vorm. Spreek de student aan met "je".
+- Gewone woorden; vermijd onnodig ambtelijke taal ("dient te", "conform", "zulks").
+- Vaktaal mag, maar leg een minder bekende term of afkorting (BSA, BOT, BPV, keuzedeel,
+  instellingsexamen, 2F/3F) de eerste keer kort uit. Alledaagse begrippen hoeven geen uitleg.""",
+    4: """Je schrijft voor een mbo-student op niveau 4 — bijna hbo-niveau. Je mag normaal,
+volwassen Nederlands gebruiken; je hoeft niet te versimpelen.
+- Heldere zinnen in gewone taal. Actieve vorm. Spreek de student aan met "je".
+- Vaktaal en gangbare afkortingen mag je gebruiken; leg alleen een echt specialistische of
+  zeldzame term kort uit. Vermijd nodeloos ambtelijke formuleringen.""",
+}
+
+# Generieke kop: fallback bij onbekend niveau of intake (voorheen de enige doelgroep-kop).
+_DOELGROEP_KOP_GENERIEK = """Je schrijft voor MBO-studenten van niveau 1 t/m 4.
+Sommigen lezen moeilijk. Schrijf zoals een goede studieloopbaanbegeleider praat:
 - Korte zinnen, één gedachte per zin. Actieve vorm. Spreek de student aan met "je".
 - Gewone, alledaagse woorden. Vermijd ambtelijke taal ("dient te", "conform",
   "vastgesteld bij", "zulks"). Schrijf "moet", "volgens", "je krijgt".
@@ -168,9 +203,11 @@ Schrijf zoals een goede studieloopbaanbegeleider praat:
   en niet alleen in een citaat. Denk aan BSA, BOT, BPV, OER, crebo, kerntaak,
   werkproces, keuzedeel, instellingsexamen, centraal examen, generiek, 2F/3F,
   studiebelasting, studielast. Vorm: term + haakjes met de uitleg, bijvoorbeeld
-  "BPV (beroepspraktijkvorming, oftewel je stage)".
+  "BPV (beroepspraktijkvorming, oftewel je stage)"."""
 
-Citeer bij juridische bronnen altijd eerst woordelijk zoals hierboven
+# Gedeeld deel (citatie-uitleg + lengte): identiek op elk niveau. Het register van de kop
+# hierboven bepaalt hóé eenvoudig de "In gewone taal:"-uitleg wordt geschreven.
+_DOELGROEP_REST = """Citeer bij juridische bronnen altijd eerst woordelijk zoals hierboven
 voorgeschreven; je verander een citaat NOOIT — het zijn juridische teksten. Voeg ná het citaat
 uitleg in gewone taal toe, ingeleid met "In gewone taal:" of "Oftewel:". Die
 uitleg is VERPLICHT zodra het citaat een vakterm, een afkorting, een
@@ -194,6 +231,12 @@ zodra de vraag beantwoord is. Gebruik ten hoogste 2 citaten, tenzij de vraag
 er meer nodig heeft. Deze lengte-richtlijn gaat nooit vóór de citatieplicht:
 het woordelijke citaat en de "In gewone taal:"-uitleg erna blijven verplicht,
 ook in een kort antwoord."""
+
+
+def _doelgroep_toon(niveau: int | None) -> str:
+    """Doelgroep-/toonblok voor de systeemprompt, met het register van ``niveau`` (of generiek)."""
+    kop = _DOELGROEP_KOP_PER_NIVEAU.get(niveau, _DOELGROEP_KOP_GENERIEK)
+    return f"\n\nDOELGROEP & TOON.\n{kop}\n\n{_DOELGROEP_REST}"
 
 
 # Eén systeemprompt voor alle modi. De modus (één OER, meerdere OER's, OER-onleesbaar) bepaalt
@@ -362,6 +405,18 @@ class Prompt:
     web_domeinen: list[str]
 
 
+def _effectief_niveau(catalogus: BronCatalogus) -> int | None:
+    """Mbo-niveau voor het taalregister: het laagste bekende niveau over de OER's.
+
+    Bij meerdere OER's (kies-modus) is dat het laagste niveau — het voorzichtigste register.
+    Geen enkele crebo met bekend niveau → ``None`` (generiek register).
+    """
+    niveaus = [
+        n for oer in catalogus.oers if (n := mbo_niveau_voor_crebo(oer.invoer.crebo)) is not None
+    ]
+    return min(niveaus) if niveaus else None
+
+
 def bouw_prompt(catalogus: BronCatalogus, *, vacatures: bool = True) -> Prompt:
     """Stel de systeemprompt samen uit de bron-catalogus van de chat-sessie.
 
@@ -404,7 +459,7 @@ def bouw_prompt(catalogus: BronCatalogus, *, vacatures: bool = True) -> Prompt:
         bronnenregel=_BRONNENREGEL_BLOK.format(titels=titels),
         web_zoek_blok=_WEB_ZOEK_BLOK if school_domeinen else "",
         vacature_blok=_VACATURE_BLOK if vacatures else "",
-        doelgroep_toon=_DOELGROEP_TOON,
+        doelgroep_toon=_doelgroep_toon(_effectief_niveau(catalogus)),
         bronblokken=catalogus.bronblokken(),
     )
     return Prompt(systeem, sorted(web_domeinen))
