@@ -1664,3 +1664,50 @@ def test_bouw_prompt_zonder_vacatures_en_schooldomein_geen_tools():
     prompt = bouw_prompt(_cat(_oi()), vacatures=False)
     assert prompt.web_domeinen == []
     assert "VACATURES & STAGES" not in prompt.systeem
+
+
+# ── Niveau-afgestemd taalregister (crebo → mbo-niveau → doelgroep-kop) ─────────
+def _patch_niveaus(monkeypatch, mapping: dict[str, int]):
+    """Vervang de crebo→niveau-lookup door een vaste mapping (los van het JSON-asset)."""
+    monkeypatch.setattr(
+        "validatie_samenwijzer.chat.mbo_niveau_voor_crebo",
+        lambda crebo: mapping.get(str(crebo)) if crebo else None,
+    )
+
+
+def test_register_niveau_1_kiest_eenvoudigste_kop(monkeypatch):
+    _patch_niveaus(monkeypatch, {"23110": 1})
+    systeem = bouw_prompt(_cat(_oi(crebo="23110"))).systeem
+    assert "op niveau 1. Houd het zó eenvoudig mogelijk" in systeem
+    assert "niveau 4 — bijna hbo" not in systeem
+    assert "van niveau 1 t/m 4" not in systeem  # niet de generieke kop
+
+
+def test_register_niveau_4_kiest_normale_kop(monkeypatch):
+    _patch_niveaus(monkeypatch, {"27145": 4})
+    systeem = bouw_prompt(_cat(_oi(crebo="27145"))).systeem
+    assert "op niveau 4 — bijna hbo" in systeem
+    assert "Houd het zó eenvoudig mogelijk" not in systeem
+
+
+def test_register_citaat_rest_altijd_aanwezig(monkeypatch):
+    # De citatie-/lengte-instructie staat op elk niveau in de prompt.
+    _patch_niveaus(monkeypatch, {"23110": 1, "27145": 4})
+    for crebo in ("23110", "27145"):
+        systeem = bouw_prompt(_cat(_oi(crebo=crebo))).systeem
+        assert 'ingeleid met "In gewone taal:"' in systeem
+        assert "LENGTE." in systeem
+
+
+def test_register_onbekend_niveau_valt_terug_op_generiek(monkeypatch):
+    _patch_niveaus(monkeypatch, {})  # crebo niet in de lijst
+    systeem = bouw_prompt(_cat(_oi(crebo="99999"))).systeem
+    assert "Je schrijft voor MBO-studenten van niveau 1 t/m 4" in systeem
+    assert "op niveau 1. Houd het zó eenvoudig" not in systeem
+
+
+def test_register_meerdere_oers_neemt_laagste_niveau(monkeypatch):
+    _patch_niveaus(monkeypatch, {"27145": 4, "23110": 1})
+    systeem = bouw_prompt(_cat(_oi(crebo="27145"), _oi(opleiding="Entree", crebo="23110"))).systeem
+    assert "op niveau 1. Houd het zó eenvoudig mogelijk" in systeem  # laagste = voorzichtigst
+    assert "op niveau 4" not in systeem

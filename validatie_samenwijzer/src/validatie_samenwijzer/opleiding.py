@@ -93,3 +93,26 @@ def nette_opleiding_naam(crebo: str, opleiding: str = "") -> str:
     """Autoritatieve kwalificatie-naam per crebo; valt terug op ``schoon_opleiding_naam``."""
     naam = laad_crebo_namen().get(str(crebo))
     return naam if naam else schoon_opleiding_naam(opleiding, crebo)
+
+
+@lru_cache(maxsize=1)
+def laad_mbo_niveaus(pad: str | None = None) -> dict[str, int]:
+    """Autoritatieve crebo → mbo-niveau (1-4) lookup (gecommit JSON-asset).
+
+    Pad via ``MBO_NIVEAUS_PAD`` (default ``data/mbo_niveaus.json``, gebouwd door
+    ``scripts/build_mbo_niveaus.py``). Ontbreekt het bestand, dan een lege dict — de
+    chat valt dan terug op het generieke taalregister.
+    """
+    pad = pad or os.environ.get("MBO_NIVEAUS_PAD", "data/mbo_niveaus.json")
+    try:
+        with open(pad, encoding="utf-8") as f:
+            return {str(k): int(v) for k, v in json.load(f).items()}
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, TypeError):
+        return {}
+
+
+def mbo_niveau_voor_crebo(crebo: str | None) -> int | None:
+    """Mbo-niveau (1-4) van een crebo, of ``None`` als het niet bekend is."""
+    if not crebo:
+        return None
+    return laad_mbo_niveaus().get(str(crebo))

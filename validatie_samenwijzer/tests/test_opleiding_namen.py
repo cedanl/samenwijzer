@@ -31,3 +31,32 @@ def test_laad_crebo_namen_zonder_bestand_geeft_leeg(tmp_path, monkeypatch):
     monkeypatch.setenv("OPLEIDINGSNAMEN_PAD", str(tmp_path / "bestaat-niet.json"))
     opleiding.laad_crebo_namen.cache_clear()
     assert opleiding.laad_crebo_namen() == {}
+
+
+def test_mbo_niveau_voor_crebo_bekend(tmp_path, monkeypatch):
+    asset = tmp_path / "mbo_niveaus.json"
+    asset.write_text(json.dumps({"27145": 4, "23110": 1}), encoding="utf-8")
+    monkeypatch.setenv("MBO_NIVEAUS_PAD", str(asset))
+    opleiding.laad_mbo_niveaus.cache_clear()
+
+    assert opleiding.mbo_niveau_voor_crebo("27145") == 4
+    assert opleiding.mbo_niveau_voor_crebo(27145) == 4  # int-crebo werkt ook
+    assert opleiding.mbo_niveau_voor_crebo("23110") == 1
+
+
+def test_mbo_niveau_voor_crebo_onbekend_of_leeg(tmp_path, monkeypatch):
+    asset = tmp_path / "mbo_niveaus.json"
+    asset.write_text(json.dumps({"27145": 4}), encoding="utf-8")
+    monkeypatch.setenv("MBO_NIVEAUS_PAD", str(asset))
+    opleiding.laad_mbo_niveaus.cache_clear()
+
+    assert opleiding.mbo_niveau_voor_crebo("99999") is None  # crebo niet in de lijst
+    assert opleiding.mbo_niveau_voor_crebo(None) is None
+    assert opleiding.mbo_niveau_voor_crebo("") is None
+
+
+def test_laad_mbo_niveaus_zonder_bestand_geeft_leeg(tmp_path, monkeypatch):
+    monkeypatch.setenv("MBO_NIVEAUS_PAD", str(tmp_path / "bestaat-niet.json"))
+    opleiding.laad_mbo_niveaus.cache_clear()
+    assert opleiding.laad_mbo_niveaus() == {}
+    assert opleiding.mbo_niveau_voor_crebo("27145") is None
