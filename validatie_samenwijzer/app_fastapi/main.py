@@ -41,7 +41,7 @@ from app_fastapi.auth import auth_mentor, auth_student
 from app_fastapi.context import ChatContext, laad_context
 from app_fastapi.deps import AppDeps, deps_van
 from app_fastapi.sessie import bewaar_sessie, get_sessie
-from validatie_samenwijzer import db, instellingen
+from validatie_samenwijzer import db, instellingen, scope
 from validatie_samenwijzer.bron_catalogus import resolve_oer_pad
 from validatie_samenwijzer.chat import (
     LAGE_RELEVANTIE_BERICHT,
@@ -247,14 +247,21 @@ def toegang_post(request: Request, wachtwoord: str = Form(...)):
 
 
 def _instellingen(request: Request) -> list[str]:
-    with deps_van(request).verbinding() as conn:
-        return db.get_instelling_display_namen(conn)
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        if not deps.scope_actief:
+            return db.get_instelling_display_namen(conn)
+        # Alleen instellingen met ≥1 zichtbare (in-scope, geïndexeerde) opleiding.
+        geindexeerd = [r for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
+        zichtbaar = scope.filter_zichtbare_rijen(geindexeerd, actief=True)
+        return sorted({r["display_naam"] for r in zichtbaar})
 
 
 def _context(request: Request, oer_ids: list[int], niveau: str = "publiek") -> ChatContext:
-    """Laad de chat-context met de DB-verbinding en de OER-cache van deze app."""
+    """Laad de chat-context; out-of-scope oer_ids vallen weg (lege lijst → geen leesbare OER)."""
     deps = deps_van(request)
     with deps.verbinding() as conn:
+        oer_ids = scope.zichtbare_oer_ids(conn, oer_ids, actief=deps.scope_actief)
         return laad_context(conn, oer_ids, niveau, oer_blokken=deps.oer_blokken)
 
 
