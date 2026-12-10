@@ -87,6 +87,9 @@ def maak_deps(validatie_db):
             "sessie_store": stores[-1],
             "ai_client": lambda: NEP_CLIENT,
             "cookie_https_only": False,
+            # Scope-afbakening is een productieschakelaar; bestaande gedrags-tests draaien
+            # ongefilterd. Scope-tests zetten scope_actief expliciet aan.
+            "scope_actief": False,
         }
         velden.update(kw)
         return AppDeps(**velden)
@@ -211,7 +214,9 @@ def stub_context(monkeypatch):
 
         monkeypatch.setattr(m, "laad_context", _laad)
         if stub_guard:
-            monkeypatch.setattr(m.data, "geldige_oer_ids", lambda conn, ids: list(ids)[:3])
+            monkeypatch.setattr(
+                m.data, "geldige_oer_ids", lambda conn, ids, *a, **k: list(ids)[:3]
+            )
         return aanroepen
 
     return _stub

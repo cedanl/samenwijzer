@@ -753,8 +753,8 @@ _INTAKE_SYSTEEM = """\
 Je bent een assistent die helpt bij vragen over MBO-studiegidsen (OERs). Je kunt zelf geen
 studiegids opzoeken, laden of raadplegen, en je weet niet welke studiegidsen in het systeem
 zitten. Beweer dat dus nooit. Om de juiste studiegids te vinden heb je vier gegevens nodig:
-- Instelling (bijv. Da Vinci, Rijn IJssel, Talland, Aeres, Utrecht)
-- Opleiding (naam of crebo-nummer, bijv. Verzorgende IG of 25170)
+- Instelling (bijv. Curio, Deltion, Graafschap College, Koning Willem I College, Rijn IJssel)
+- Opleiding (naam of crebo-nummer, bijv. Kok of 27060)
 - Leerweg: BOL of BBL
 - Cohort: het startjaar (bijv. 2025)
 

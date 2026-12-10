@@ -41,7 +41,7 @@ from app_fastapi.auth import auth_mentor, auth_student
 from app_fastapi.context import ChatContext, laad_context
 from app_fastapi.deps import AppDeps, deps_van
 from app_fastapi.sessie import bewaar_sessie, get_sessie
-from validatie_samenwijzer import db, instellingen
+from validatie_samenwijzer import db, instellingen, scope
 from validatie_samenwijzer.bron_catalogus import resolve_oer_pad
 from validatie_samenwijzer.chat import (
     LAGE_RELEVANTIE_BERICHT,
@@ -247,14 +247,21 @@ def toegang_post(request: Request, wachtwoord: str = Form(...)):
 
 
 def _instellingen(request: Request) -> list[str]:
-    with deps_van(request).verbinding() as conn:
-        return db.get_instelling_display_namen(conn)
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        if not deps.scope_actief:
+            return db.get_instelling_display_namen(conn)
+        # Alleen instellingen met ≥1 zichtbare (in-scope, geïndexeerde) opleiding.
+        geindexeerd = [r for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
+        zichtbaar = scope.filter_zichtbare_rijen(geindexeerd, actief=True)
+        return sorted({r["display_naam"] for r in zichtbaar})
 
 
 def _context(request: Request, oer_ids: list[int], niveau: str = "publiek") -> ChatContext:
-    """Laad de chat-context met de DB-verbinding en de OER-cache van deze app."""
+    """Laad de chat-context; out-of-scope oer_ids vallen weg (lege lijst → geen leesbare OER)."""
     deps = deps_van(request)
     with deps.verbinding() as conn:
+        oer_ids = scope.zichtbare_oer_ids(conn, oer_ids, actief=deps.scope_actief)
         return laad_context(conn, oer_ids, niveau, oer_blokken=deps.oer_blokken)
 
 
@@ -275,8 +282,9 @@ def index(request: Request):
 @router.get("/api/opleidingen")
 def api_opleidingen(request: Request) -> JSONResponse:
     """Keuzeboom instelling → leerweg → opleiding → cohort voor de publieke kiezer."""
-    with deps_van(request).verbinding() as conn:
-        return JSONResponse(data.opleidingen_boom(conn))
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        return JSONResponse(data.opleidingen_boom(conn, deps.scope_actief))
 
 
 @router.post("/api/vraag")
@@ -301,8 +309,9 @@ async def api_vraag(request: Request):
             }
         )
 
-    with deps_van(request).verbinding() as conn:
-        oers = data.kiesbare_oers(conn)
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        oers = data.kiesbare_oers(conn, deps.scope_actief)
     # Score op de opgetelde gesprekstekst (eerdere user-beurten + nieuwe vraag), niet op de
     # kale vraag: een vervolgbeurt ("2024", "Tandartsassistent, BOL") heeft de context van
     # eerdere beurten nodig om te matchen. Bij lege historie is dit gelijk aan `vraag`.
@@ -351,8 +360,11 @@ async def api_kies(request: Request):
     if body is None:
         return JSONResponse({"error": "ongeldige json"}, status_code=400)
     raw_ids = body.get("oer_ids", [])
-    with deps_van(request).verbinding() as conn:
-        oer_ids = data.geldige_oer_ids(conn, raw_ids if isinstance(raw_ids, list) else [])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        oer_ids = data.geldige_oer_ids(
+            conn, raw_ids if isinstance(raw_ids, list) else [], deps.scope_actief
+        )
     if not oer_ids:
         return JSONResponse({"error": "ongeldige oer_ids"}, status_code=400)
     s = get_sessie(request)
@@ -631,8 +643,11 @@ def student_voortgang(request: Request):
     s = _eis(request, "student")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
-        vg = data.voortgang_voor_studentnummer(conn, s.gebruiker["studentnummer"])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        vg = data.voortgang_voor_studentnummer(
+            conn, s.gebruiker["studentnummer"], deps.scope_actief
+        )
     return templates.TemplateResponse(
         request, "voortgang.html", {"rol": "student", "vg": vg, "naam": s.gebruiker["naam"]}
     )
@@ -644,8 +659,9 @@ def mentor_home(request: Request):
     s = _eis(request, "mentor")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
-        studenten = data.studenten_van_mentor(conn, s.gebruiker["id"])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        studenten = data.studenten_van_mentor(conn, s.gebruiker["id"], deps.scope_actief)
     return templates.TemplateResponse(
         request,
         "mentor_studenten.html",
@@ -658,10 +674,17 @@ def mentor_sessie(request: Request, student_id: int):
     s = _eis(request, "mentor")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
         # IDOR-guard: een mentor mag alleen z'n eigen studenten openen.
-        eigen = {st["id"] for st in data.studenten_van_mentor(conn, s.gebruiker["id"])}
-        prof = data.profiel_van_student(conn, student_id) if student_id in eigen else None
+        eigen = {
+            st["id"] for st in data.studenten_van_mentor(conn, s.gebruiker["id"], deps.scope_actief)
+        }
+        prof = (
+            data.profiel_van_student(conn, student_id, deps.scope_actief)
+            if student_id in eigen
+            else None
+        )
     if prof is None:
         return RedirectResponse("/mentor", status_code=303)
     s.nieuw_gesprek()
