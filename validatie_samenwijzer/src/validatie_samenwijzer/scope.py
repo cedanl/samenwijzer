@@ -14,8 +14,11 @@ instelling en verborgen voor de andere, dus crebo alleen volstaat niet.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterable, Mapping
 from typing import Any
+
+from validatie_samenwijzer import db
 
 # instelling-key (oer_documenten JOIN instellingen -> kolom ``naam``) -> in-scope crebo's.
 ZICHTBARE_OPLEIDINGEN: dict[str, frozenset[str]] = {
@@ -84,3 +87,18 @@ def filter_zichtbare_rijen(rijen: Iterable[Mapping], actief: bool = True) -> lis
         if cohort and cohort == nieuwste.get(sleutel):
             zichtbaar.append(r)
     return zichtbaar
+
+
+def zichtbare_oer_ids(
+    conn: sqlite3.Connection, oer_ids: list[int], actief: bool = True
+) -> list[int]:
+    """Filter ``oer_ids`` op de zichtbare OER's (allowlist + nieuwste cohort), volgorde behouden.
+
+    Bepaalt de zichtbare id's over de volledige OER-set (zodat de nieuwste-cohort-regel klopt) en
+    geeft de doorsnede met ``oer_ids`` terug. ``actief=False`` → geef ``oer_ids`` ongewijzigd terug.
+    Onbekende id's vallen weg.
+    """
+    if not actief or not oer_ids:
+        return list(oer_ids)
+    zichtbaar = {r["id"] for r in filter_zichtbare_rijen(db.get_alle_oers_met_instelling(conn))}
+    return [i for i in oer_ids if i in zichtbaar]
