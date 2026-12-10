@@ -78,6 +78,7 @@ class AppDeps:
     ai_client: Callable[[], Any] = _ai._client
     cookie_https_only: bool = True
     beheer_enabled: bool = False
+    scope_actief: bool = True
     chat_heartbeat_seconden: float = 15.0
     chat_max_seconden: float = 90.0
     oer_blokken: OerBlokken = field(default_factory=OerBlokken)
@@ -105,6 +106,7 @@ class AppDeps:
             sessie_store=SessieStore(env.get("SESSIE_DB_PATH", "data/sessies.db")),
             cookie_https_only=env.get("COOKIE_HTTPS_ONLY", "1") != "0",
             beheer_enabled=env.get("BEHEER_ENABLED", "").lower() == "true",
+            scope_actief=env.get("SCOPE_ACTIEF", "1") != "0",
             chat_max_seconden=float(env.get("CHAT_MAX_SECONDEN", "90")),
         )
 
