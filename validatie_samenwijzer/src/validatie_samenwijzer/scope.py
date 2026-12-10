@@ -15,7 +15,7 @@ instelling en verborgen voor de andere, dus crebo alleen volstaat niet.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
 from validatie_samenwijzer import db
@@ -57,10 +57,11 @@ def _in_allowlist(naam: Any, crebo: Any) -> bool:
     return str(crebo) in ZICHTBARE_OPLEIDINGEN.get(str(naam), frozenset())
 
 
-def filter_zichtbare_rijen(rijen: Iterable[Mapping], actief: bool = True) -> list:
+def filter_zichtbare_rijen(rijen: Iterable[Any], actief: bool = True) -> list:
     """Behoud de in-scope OER-rijen: ``(naam, crebo)`` in de allowlist én nieuwste cohort.
 
-    ``rijen`` zijn mappings (sqlite3.Row of dict) met minstens ``naam``, ``crebo``, ``cohort``.
+    ``rijen`` zijn subscriptable (``sqlite3.Row`` of dict) met minstens ``naam``, ``crebo``,
+    ``cohort``.
     De nieuwste cohort wordt per ``(naam, crebo)`` bepaald over de meegegeven rijen (cohort is
     een 4-cijferig jaar; lexicale max = nieuwste), zodat alle leerwegen van dat cohort blijven.
     ``actief=False`` → geef alle rijen ongewijzigd terug. Volgorde blijft behouden.

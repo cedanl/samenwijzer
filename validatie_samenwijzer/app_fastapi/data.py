@@ -139,7 +139,9 @@ def kiesbare_oers(conn: sqlite3.Connection, scope_actief: bool = True) -> list[d
 _MAX_KIES_IDS = 3  # zelfde grens als MAX_GIDSEN in static/app.js en oer_ids[:3] in context
 
 
-def geldige_oer_ids(conn: sqlite3.Connection, oer_ids: list, scope_actief: bool = True) -> list[int]:
+def geldige_oer_ids(
+    conn: sqlite3.Connection, oer_ids: list, scope_actief: bool = True
+) -> list[int]:
     """Filter ruwe (client-)id's op bestaande, geïndexeerde, in-scope OER's; max. 3, volgorde.
 
     Niet-numerieke waarden vallen weg. Dit is de enige poort waarlangs een client OER's in
