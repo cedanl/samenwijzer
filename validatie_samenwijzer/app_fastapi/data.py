@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from validatie_samenwijzer import db
+from validatie_samenwijzer import db, scope
 from validatie_samenwijzer.opleiding import nette_opleiding_naam, schoon_opleiding_naam
 
 
@@ -130,16 +130,17 @@ def profiel_van_student(conn: sqlite3.Connection, student_id: int) -> dict | Non
     return data
 
 
-def kiesbare_oers(conn: sqlite3.Connection) -> list[dict]:
-    """Alle geïndexeerde OER's (met instelling) — de set waaruit de chat een OER kan kiezen."""
-    return [dict(r) for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
+def kiesbare_oers(conn: sqlite3.Connection, scope_actief: bool = True) -> list[dict]:
+    """Alle geïndexeerde, in-scope OER's (met instelling) — de set waaruit de chat kan kiezen."""
+    geindexeerd = [r for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
+    return [dict(r) for r in scope.filter_zichtbare_rijen(geindexeerd, actief=scope_actief)]
 
 
 _MAX_KIES_IDS = 3  # zelfde grens als MAX_GIDSEN in static/app.js en oer_ids[:3] in context
 
 
-def geldige_oer_ids(conn: sqlite3.Connection, oer_ids: list) -> list[int]:
-    """Filter ruwe (client-)id's op bestaande, geïndexeerde OER's; max. 3, volgorde behouden.
+def geldige_oer_ids(conn: sqlite3.Connection, oer_ids: list, scope_actief: bool = True) -> list[int]:
+    """Filter ruwe (client-)id's op bestaande, geïndexeerde, in-scope OER's; max. 3, volgorde.
 
     Niet-numerieke waarden vallen weg. Dit is de enige poort waarlangs een client OER's in
     zijn sessie kan zetten (de sessie-guard van het bronbestand leunt hierop).
@@ -148,20 +149,20 @@ def geldige_oer_ids(conn: sqlite3.Connection, oer_ids: list) -> list[int]:
     # Ontdubbel (volgorde behouden) en kap vóór de DB-call af: een lange lijst mag geen
     # "too many SQL variables" geven, en [5, 5, 5] mag niet drie keer dezelfde OER laden.
     uniek = list(dict.fromkeys(ints))[:_MAX_KIES_IDS]
-    return db.filter_geindexeerde_oer_ids(conn, uniek)
+    geindexeerd = db.filter_geindexeerde_oer_ids(conn, uniek)
+    return scope.zichtbare_oer_ids(conn, geindexeerd, actief=scope_actief)
 
 
-def opleidingen_boom(conn: sqlite3.Connection) -> list[dict]:
+def opleidingen_boom(conn: sqlite3.Connection, scope_actief: bool = True) -> list[dict]:
     """Geneste keuzeboom instelling → leerweg → opleiding → cohort voor de publieke kiezer.
 
-    Alleen geïndexeerde OER's. Opleidingsnamen via de autoritatieve crebo-lookup; een naam
-    die binnen één cohort meerdere crebo's dekt levert meerdere oer_ids op (samen te laden).
+    Alleen geïndexeerde, in-scope OER's (nieuwste cohort). Opleidingsnamen via de autoritatieve
+    crebo-lookup; een naam die binnen één cohort meerdere crebo's dekt levert meerdere oer_ids op.
     """
-    rows = db.get_alle_oers_met_instelling(conn)
+    geindexeerd = [r for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
+    rows = scope.filter_zichtbare_rijen(geindexeerd, actief=scope_actief)
     boom: dict[str, dict[str, dict[str, dict[str, list[int]]]]] = {}
     for r in rows:
-        if not r["geindexeerd"]:
-            continue
         naam = nette_opleiding_naam(r["crebo"], r["opleiding"])
         inst = boom.setdefault(r["display_naam"], {})
         lw = inst.setdefault(r["leerweg"], {})

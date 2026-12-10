@@ -275,8 +275,9 @@ def index(request: Request):
 @router.get("/api/opleidingen")
 def api_opleidingen(request: Request) -> JSONResponse:
     """Keuzeboom instelling → leerweg → opleiding → cohort voor de publieke kiezer."""
-    with deps_van(request).verbinding() as conn:
-        return JSONResponse(data.opleidingen_boom(conn))
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        return JSONResponse(data.opleidingen_boom(conn, deps.scope_actief))
 
 
 @router.post("/api/vraag")
@@ -301,8 +302,9 @@ async def api_vraag(request: Request):
             }
         )
 
-    with deps_van(request).verbinding() as conn:
-        oers = data.kiesbare_oers(conn)
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        oers = data.kiesbare_oers(conn, deps.scope_actief)
     # Score op de opgetelde gesprekstekst (eerdere user-beurten + nieuwe vraag), niet op de
     # kale vraag: een vervolgbeurt ("2024", "Tandartsassistent, BOL") heeft de context van
     # eerdere beurten nodig om te matchen. Bij lege historie is dit gelijk aan `vraag`.
@@ -351,8 +353,11 @@ async def api_kies(request: Request):
     if body is None:
         return JSONResponse({"error": "ongeldige json"}, status_code=400)
     raw_ids = body.get("oer_ids", [])
-    with deps_van(request).verbinding() as conn:
-        oer_ids = data.geldige_oer_ids(conn, raw_ids if isinstance(raw_ids, list) else [])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        oer_ids = data.geldige_oer_ids(
+            conn, raw_ids if isinstance(raw_ids, list) else [], deps.scope_actief
+        )
     if not oer_ids:
         return JSONResponse({"error": "ongeldige oer_ids"}, status_code=400)
     s = get_sessie(request)

@@ -164,7 +164,8 @@ def test_vraag_negeert_niet_geindexeerde_oers(oer_db, maak_client, stub_context)
 def test_kiesbare_oers_bevat_alleen_geindexeerd(oer_db, conn):
     from app_fastapi import data
 
-    assert {o["id"] for o in data.kiesbare_oers(conn)} == {oer_db["a"], oer_db["b"]}
+    ids = {o["id"] for o in data.kiesbare_oers(conn, scope_actief=False)}
+    assert ids == {oer_db["a"], oer_db["b"]}
 
 
 # ── (de)serialisatie ───────────────────────────────────────────────────────────
@@ -235,5 +236,6 @@ def test_geldige_oer_ids_ontdubbelt_en_kapt_voor_de_db_call(conn, monkeypatch):
         return list(ids)
 
     monkeypatch.setattr(data.db, "filter_geindexeerde_oer_ids", _filter)
-    assert data.geldige_oer_ids(conn, [5, 5, 5, 6, 7, 8, True, "x"]) == [5, 6, 7]
+    ids = data.geldige_oer_ids(conn, [5, 5, 5, 6, 7, 8, True, "x"], scope_actief=False)
+    assert ids == [5, 6, 7]
     assert gezien == [[5, 6, 7]]
