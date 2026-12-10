@@ -110,7 +110,11 @@ def voortgang_voor_studentnummer(
     if student is None:
         return None
     data = _basis(conn, student, scope_actief)
-    data["kerntaken"] = _kerntaken(conn, student["id"])
+    zichtbaar = (not scope_actief) or bool(
+        scope.zichtbare_oer_ids(conn, [student["oer_id"]], actief=True)
+    )
+    # Kerntaak-namen verraden de opleiding → onderdruk ze bij een out-of-scope OER.
+    data["kerntaken"] = _kerntaken(conn, student["id"]) if zichtbaar else []
     return data
 
 
@@ -118,6 +122,10 @@ def studenten_van_mentor(
     conn: sqlite3.Connection, mentor_id: int, scope_actief: bool = True
 ) -> list[dict]:
     rows = db.get_studenten_by_mentor_id(conn, mentor_id)
+    if scope_actief:
+        # Drop out-of-scope studenten in één pass (geen lek via label/kerntaken/bespreekpunten).
+        zicht = set(scope.zichtbare_oer_ids(conn, [r["oer_id"] for r in rows], actief=True))
+        rows = [r for r in rows if r["oer_id"] in zicht]
     return [_basis(conn, r, scope_actief) for r in rows]
 
 
@@ -127,6 +135,8 @@ def profiel_van_student(
     student = db.get_student_by_id(conn, student_id)
     if student is None:
         return None
+    if scope_actief and not scope.zichtbare_oer_ids(conn, [student["oer_id"]], actief=True):
+        return None  # out-of-scope → mentor kan deze student niet openen
     data = _basis(conn, student, scope_actief)
     data["oer_id"] = student["oer_id"]
     data["kerntaken"] = _kerntaken(conn, student_id)
