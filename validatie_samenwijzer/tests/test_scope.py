@@ -45,6 +45,13 @@ def test_ontbrekende_crebo_is_niet_zichtbaar():
     assert scope.filter_zichtbare_rijen([_rij("curio", None, None, 1)]) == []
 
 
+def test_intake_prompt_noemt_geen_out_of_scope_instelling():
+    from validatie_samenwijzer.chat import _INTAKE_SYSTEEM
+
+    for naam in ["Da Vinci", "Talland", "Aeres", "Utrecht", "Landstede", "Nijmegen"]:
+        assert naam not in _INTAKE_SYSTEEM
+
+
 def test_allowlist_dekt_vijf_instellingen():
     assert set(scope.ZICHTBARE_OPLEIDINGEN) == {
         "curio",
