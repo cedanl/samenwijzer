@@ -643,8 +643,11 @@ def student_voortgang(request: Request):
     s = _eis(request, "student")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
-        vg = data.voortgang_voor_studentnummer(conn, s.gebruiker["studentnummer"])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        vg = data.voortgang_voor_studentnummer(
+            conn, s.gebruiker["studentnummer"], deps.scope_actief
+        )
     return templates.TemplateResponse(
         request, "voortgang.html", {"rol": "student", "vg": vg, "naam": s.gebruiker["naam"]}
     )
@@ -656,8 +659,9 @@ def mentor_home(request: Request):
     s = _eis(request, "mentor")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
-        studenten = data.studenten_van_mentor(conn, s.gebruiker["id"])
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
+        studenten = data.studenten_van_mentor(conn, s.gebruiker["id"], deps.scope_actief)
     return templates.TemplateResponse(
         request,
         "mentor_studenten.html",
@@ -670,10 +674,17 @@ def mentor_sessie(request: Request, student_id: int):
     s = _eis(request, "mentor")
     if not s:
         return RedirectResponse("/login", status_code=303)
-    with deps_van(request).verbinding() as conn:
+    deps = deps_van(request)
+    with deps.verbinding() as conn:
         # IDOR-guard: een mentor mag alleen z'n eigen studenten openen.
-        eigen = {st["id"] for st in data.studenten_van_mentor(conn, s.gebruiker["id"])}
-        prof = data.profiel_van_student(conn, student_id) if student_id in eigen else None
+        eigen = {
+            st["id"] for st in data.studenten_van_mentor(conn, s.gebruiker["id"], deps.scope_actief)
+        }
+        prof = (
+            data.profiel_van_student(conn, student_id, deps.scope_actief)
+            if student_id in eigen
+            else None
+        )
     if prof is None:
         return RedirectResponse("/mentor", status_code=303)
     s.nieuw_gesprek()

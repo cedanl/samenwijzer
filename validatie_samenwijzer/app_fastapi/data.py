@@ -39,10 +39,18 @@ def _kleur_bsa(pct: float) -> str:
     return "rood"
 
 
-def _opleiding_label(conn: sqlite3.Connection, oer_id: int) -> tuple[str, int | None]:
+_BUITEN_SCOPE_LABEL = "Opleiding buiten de huidige weergave"
+
+
+def _opleiding_label(
+    conn: sqlite3.Connection, oer_id: int, scope_actief: bool = True
+) -> tuple[str, int | None]:
     row = db.get_oer_met_instelling(conn, oer_id)
     if row is None:
         return "Onbekende opleiding", None
+    # Lek-guard: toon geen out-of-scope instelling-/opleidingsnaam op ingelogde routes.
+    if scope_actief and not scope.zichtbare_oer_ids(conn, [oer_id], actief=True):
+        return _BUITEN_SCOPE_LABEL, oer_id
     naam = schoon_opleiding_naam(row["opleiding"], row["crebo"])
     return f"{naam} · {row['leerweg']} {row['cohort']} · {row['display_naam']}", oer_id
 
@@ -72,13 +80,13 @@ def _kerntaken(conn: sqlite3.Connection, student_id: int) -> list[dict]:
     return [kts[c] for c in volgorde]
 
 
-def _basis(conn: sqlite3.Connection, student: sqlite3.Row) -> dict:
+def _basis(conn: sqlite3.Connection, student: sqlite3.Row, scope_actief: bool = True) -> dict:
     vg = student["voortgang"] or 0.0
     bsa_b = student["bsa_behaald"] or 0.0
     bsa_v = student["bsa_vereist"] or 60.0
     bsa_pct = min(bsa_b / bsa_v, 1.0) if bsa_v else 0.0
     afw = student["absence_unauthorized"] or 0.0
-    label, _ = _opleiding_label(conn, student["oer_id"])
+    label, _ = _opleiding_label(conn, student["oer_id"], scope_actief)
     return {
         "id": student["id"],
         "naam": student["naam"],
@@ -95,25 +103,31 @@ def _basis(conn: sqlite3.Connection, student: sqlite3.Row) -> dict:
     }
 
 
-def voortgang_voor_studentnummer(conn: sqlite3.Connection, studentnummer: str) -> dict | None:
+def voortgang_voor_studentnummer(
+    conn: sqlite3.Connection, studentnummer: str, scope_actief: bool = True
+) -> dict | None:
     student = db.get_student_by_studentnummer(conn, studentnummer)
     if student is None:
         return None
-    data = _basis(conn, student)
+    data = _basis(conn, student, scope_actief)
     data["kerntaken"] = _kerntaken(conn, student["id"])
     return data
 
 
-def studenten_van_mentor(conn: sqlite3.Connection, mentor_id: int) -> list[dict]:
+def studenten_van_mentor(
+    conn: sqlite3.Connection, mentor_id: int, scope_actief: bool = True
+) -> list[dict]:
     rows = db.get_studenten_by_mentor_id(conn, mentor_id)
-    return [_basis(conn, r) for r in rows]
+    return [_basis(conn, r, scope_actief) for r in rows]
 
 
-def profiel_van_student(conn: sqlite3.Connection, student_id: int) -> dict | None:
+def profiel_van_student(
+    conn: sqlite3.Connection, student_id: int, scope_actief: bool = True
+) -> dict | None:
     student = db.get_student_by_id(conn, student_id)
     if student is None:
         return None
-    data = _basis(conn, student)
+    data = _basis(conn, student, scope_actief)
     data["oer_id"] = student["oer_id"]
     data["kerntaken"] = _kerntaken(conn, student_id)
     punten: list[str] = []
