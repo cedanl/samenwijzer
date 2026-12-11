@@ -246,7 +246,9 @@ def test_bouw_systeem_bevat_doelgroep_instructie_naast_citatieplicht():
     systeem = _enkel("OER-tekst", "Kok", "Da Vinci")
     assert "DOELGROEP & TOON" in systeem
     assert "niveau 1 t/m 4" in systeem
-    assert "In gewone taal:" in systeem
+    # De uitleg-in-gewone-taal-plicht blijft, maar zonder vaste inleidende formule.
+    assert "in gewone taal uit wat er staat" in systeem
+    assert 'nooit "In gewone taal:"' in systeem
     # De citatieplicht blijft onverkort gelden (uitleg vervangt het citaat niet).
     assert "WOORDELIJK citeren" in systeem
     assert "verander een citaat NOOIT" in systeem
@@ -257,7 +259,7 @@ def test_bouw_systeem_bevat_lengte_instructie_zonder_citatie_te_verzwakken():
     systeem = _enkel("OER-tekst", "Kok", "Da Vinci")
     assert "LENGTE." in systeem
     assert "120" in systeem and "200" in systeem
-    # De citaat- en "In gewone taal"-plicht blijft verplicht, ook in de lengte-instructie.
+    # De citaat- en uitleg-in-gewone-taal-plicht blijft verplicht, ook in de lengte-instructie.
     assert "verplicht" in systeem.lower()
 
 
@@ -1695,7 +1697,7 @@ def test_register_citaat_rest_altijd_aanwezig(monkeypatch):
     _patch_niveaus(monkeypatch, {"23110": 1, "27145": 4})
     for crebo in ("23110", "27145"):
         systeem = bouw_prompt(_cat(_oi(crebo=crebo))).systeem
-        assert 'ingeleid met "In gewone taal:"' in systeem
+        assert "in gewone taal uit wat er staat" in systeem
         assert "LENGTE." in systeem
 
 
