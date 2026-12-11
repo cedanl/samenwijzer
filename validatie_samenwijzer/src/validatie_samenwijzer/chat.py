@@ -157,7 +157,7 @@ vacatures. Sluit af met de bron-URL('s)."""
 # Doelgroep-instructie: het taalregister beweegt mee met het mbo-niveau (1 t/m 4) van de
 # gekozen opleiding. In de system-template ingespoten (zelfde patroon als _WEB_ZOEK_BLOK).
 # Alleen de KOP ("DOELGROEP & TOON") verschilt per niveau: hoe simpel je schrijft én hoeveel
-# uitleg de "In gewone taal:"-vertaling krijgt. De woordelijke citaten blijven onaangetast —
+# uitleg de herformulering in gewone taal krijgt. De woordelijke citaten blijven onaangetast —
 # de uitleg komt ERNAAST, nooit in de plaats van het citaat. Onbekend niveau (crebo niet in
 # data/mbo_niveaus.json) of intake → de generieke kop. Niveaukeuze: zie `_effectief_niveau`.
 
@@ -206,10 +206,12 @@ Sommigen lezen moeilijk. Schrijf zoals een goede studieloopbaanbegeleider praat:
   "BPV (beroepspraktijkvorming, oftewel je stage)"."""
 
 # Gedeeld deel (citatie-uitleg + lengte): identiek op elk niveau. Het register van de kop
-# hierboven bepaalt hóé eenvoudig de "In gewone taal:"-uitleg wordt geschreven.
+# hierboven bepaalt hóé eenvoudig de uitleg in gewone taal wordt geschreven.
 _DOELGROEP_REST = """Citeer bij juridische bronnen altijd eerst woordelijk zoals hierboven
-voorgeschreven; je verander een citaat NOOIT — het zijn juridische teksten. Voeg ná het citaat
-uitleg in gewone taal toe, ingeleid met "In gewone taal:" of "Oftewel:". Die
+voorgeschreven; je verander een citaat NOOIT — het zijn juridische teksten. Leg ná het citaat
+in gewone taal uit wat er staat. Begin die uitleg meteen met wat het voor de student betekent;
+gebruik GEEN vaste inleidende formule of label — schrijf dus nooit "In gewone taal:" of
+"Oftewel:" vóór de uitleg, en wissel je formulering af. Die
 uitleg is VERPLICHT zodra het citaat een vakterm, een afkorting, een
 getallenreeks of een stuk tabel bevat; vertel dan wat de getallen voor de
 student betekenen. Alleen een citaat dat zelf al in gewone taal staat mag
@@ -229,7 +231,7 @@ ongeveer 120-200 woorden, plus het verplichte woordelijke citaat/de citaten.
 Sluit niet af met een samenvatting of een zin als "hopelijk helpt dit" — stop
 zodra de vraag beantwoord is. Gebruik ten hoogste 2 citaten, tenzij de vraag
 er meer nodig heeft. Deze lengte-richtlijn gaat nooit vóór de citatieplicht:
-het woordelijke citaat en de "In gewone taal:"-uitleg erna blijven verplicht,
+het woordelijke citaat en de uitleg in gewone taal erna blijven verplicht,
 ook in een kort antwoord."""
 
 
