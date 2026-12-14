@@ -798,6 +798,7 @@ def maak_app(deps: AppDeps) -> FastAPI:
         secret_key=deps.session_secret,
         https_only=deps.cookie_https_only,
         same_site="lax",
+        max_age=None,  # sessie-cookie: de browser gooit hem weg bij sluiten (geen Max-Age)
     )
     app.mount("/static", StaticFiles(directory=_HIER / "static"), name="static")
     app.include_router(router)

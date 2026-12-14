@@ -106,7 +106,7 @@ class Sessie:
 
 
 # ── SQLite-backed store (productie: 1 machine, overleeft app-restarts + TTL) ──────
-_TTL_SECONDEN = 6 * 3600  # inactieve sessies vervallen na 6 uur
+_TTL_SECONDEN = 15 * 60  # inactieve sessies vervallen na 15 minuten
 
 
 class SessieStore:
