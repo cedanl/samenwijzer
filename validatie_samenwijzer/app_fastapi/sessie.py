@@ -174,9 +174,21 @@ class SessieStore:
         Onbekende velden (oude rij ná het verwijderen van een ``Sessie``-veld, bv.
         ``kandidaten``) worden genegeerd, ontbrekende velden krijgen hun default. Een
         onleesbare rij laat de sessie netjes vervallen i.p.v. een harde 500 te geven.
+
+        Een sessie die langer dan ``ttl_seconden`` ongebruikt is, geldt als verlopen: de rij
+        wordt verwijderd en er komt ``None`` terug. Zo kan een verlopen sid niet herleven
+        (de TTL-opruiming in ``bewaar`` komt te laat: die draait pas ná de handler).
         """
-        row = self._store().execute("SELECT data FROM sessies WHERE sid = ?", (sid,)).fetchone()
+        row = (
+            self._store()
+            .execute("SELECT data, laatst_gebruikt FROM sessies WHERE sid = ?", (sid,))
+            .fetchone()
+        )
         if row is None:
+            return None
+        if self._klok() - row[1] > self.ttl_seconden:
+            self._store().execute("DELETE FROM sessies WHERE sid = ?", (sid,))
+            self._store().commit()
             return None
         try:
             return Sessie.uit_dict(json.loads(row[0]))

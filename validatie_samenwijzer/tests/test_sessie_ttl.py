@@ -45,3 +45,44 @@ def test_sessiestore_houdt_recente_sessie_vast(tmp_path):
     store.bewaar("sid2", Sessie())
     assert store.laad("sid1") is not None
     store.sluit()
+
+
+class _Klok:
+    """Handmatig voortbewegende klok voor ``SessieStore(klok=...)``."""
+
+    def __init__(self, nu: float = 1_000_000.0) -> None:
+        self.nu = nu
+
+    def __call__(self) -> float:
+        return self.nu
+
+
+def test_laad_geeft_verlopen_sessie_niet_terug_zonder_tussentijdse_bewaar(tmp_path):
+    klok = _Klok()
+    store = SessieStore(tmp_path / "s.db", klok=klok)
+    store.bewaar("sid1", Sessie(toegang=True))
+    klok.nu += 901  # net voorbij de 15-min-grens; géén bewaar ertussen
+    assert store.laad("sid1") is None
+    store.sluit()
+
+
+def test_laad_geeft_sessie_binnen_15_min_nog_terug(tmp_path):
+    klok = _Klok()
+    store = SessieStore(tmp_path / "s.db", klok=klok)
+    store.bewaar("sid1", Sessie(toegang=True))
+    klok.nu += 899
+    sessie = store.laad("sid1")
+    assert sessie is not None
+    assert sessie.toegang is True
+    store.sluit()
+
+
+def test_laad_verwijdert_de_verlopen_rij_zodat_bewaar_hem_niet_herleeft(tmp_path):
+    klok = _Klok()
+    store = SessieStore(tmp_path / "s.db", klok=klok)
+    store.bewaar("sid1", Sessie(toegang=True))
+    klok.nu += 901
+    assert store.laad("sid1") is None
+    rij = store._store().execute("SELECT 1 FROM sessies WHERE sid = ?", ("sid1",)).fetchone()
+    assert rij is None
+    store.sluit()
