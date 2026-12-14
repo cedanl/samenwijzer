@@ -315,6 +315,14 @@ def test_index_heeft_inlog_link(client):
     assert 'href="/login"' in html
 
 
+def test_login_form_alleen_docent(client):
+    html = client.get("/login").text
+    assert 'value="student"' not in html
+    assert 'value="mentor"' not in html
+    # docent is de enige (verborgen) rol-waarde
+    assert 'value="docent"' in html
+
+
 def test_static_assets_hebben_cache_bust_versie(client):
     """Cache-busting: terugkerende bezoekers moeten een gewijzigde app.js/app.css oppikken
     zonder hard-refresh — static_url() hangt ?v=<mtime> aan elk static-asset-path."""
