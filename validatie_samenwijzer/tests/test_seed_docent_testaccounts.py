@@ -22,6 +22,11 @@ KWIC_DISPLAY = "KW1C"
 # deltion-allowlist: {23285, 25696, 25655}
 DELTION = "deltion"
 DELTION_DISPLAY = "Deltion College"
+# graafschap en rijn_ijssel hebben beide 27015/27016 in hun allowlist
+GRAAFSCHAP = "graafschap"
+GRAAFSCHAP_DISPLAY = "Graafschap College"
+RIJN_IJSSEL = "rijn_ijssel"
+RIJN_IJSSEL_DISPLAY = "Rijn IJssel"
 
 
 def _aantal_mentoren(conn) -> int:
@@ -153,14 +158,29 @@ def test_zonder_in_scope_oers_geen_account(conn, seed, caplog):
     assert "docent-a" in caplog.text
 
 
-def test_oer_van_andere_instelling_wordt_genegeerd(conn, seed):
-    # crebo 25122 is alleen voor kwic in-scope; dezelfde crebo bij deltion telt niet mee
-    kwic = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
-    seed.oer("Verpleegkunde", crebo="25122", instelling=DELTION, display=DELTION_DISPLAY)
+def test_zelfde_crebo_bij_andere_instelling_wordt_genegeerd(conn, seed):
+    # crebo 27015 is in-scope voor zowel graafschap als rijn_ijssel: alleen het instelling-filter
+    # onderscheidt de twee OER's (de scope-allowlist laat beide door).
+    graafschap = seed.oer(
+        "ICT support technician Graafschap",
+        crebo="27015",
+        cohort="2026",
+        instelling=GRAAFSCHAP,
+        display=GRAAFSCHAP_DISPLAY,
+    )
+    rijn_ijssel = seed.oer(
+        "ICT support technician Rijn IJssel",
+        crebo="27015",
+        cohort="2026",
+        instelling=RIJN_IJSSEL,
+        display=RIJN_IJSSEL_DISPLAY,
+    )
 
-    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}])
+    prov.provision(conn, [{"handle": "docent-a", "instelling": GRAAFSCHAP, "crebos": ["27015"]}])
 
-    assert _gekoppelde_oers(conn, "docent-a") == {kwic}
+    gekoppeld = _gekoppelde_oers(conn, "docent-a")
+    assert gekoppeld == {graafschap}
+    assert rijn_ijssel not in gekoppeld
 
 
 def test_laad_mapping_leest_extern_bestand(tmp_path):
