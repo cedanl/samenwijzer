@@ -45,7 +45,7 @@ class Sessie:
     # achter een wachtwoord, dus de hele app zit achter deze poort).
     toegang: bool = False
     # Ingelogde gebruiker (None = publiek)
-    rol: str | None = None  # "student" | "mentor"
+    rol: str | None = None  # "student" | "mentor" | "docent"
     gebruiker: dict | None = None  # {id, naam, studentnummer?}
 
     def laad_context(self, ctx: ChatContext) -> None:
