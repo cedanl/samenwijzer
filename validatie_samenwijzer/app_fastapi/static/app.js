@@ -357,6 +357,7 @@ if (oplCascadeEl && vraagveld) {
         await resetGesprek();
         document.querySelectorAll("#docentOpties [data-oer-id]").forEach((b) => b.classList.remove("gekozen"));
         werkVraagveldBij({ ids: [], aantal: 0, stappen: 0, klaar: false });
+        vraagInput.value = ""; ovAsk.querySelector("input").value = "";   // geen concept-tekst mee naar de volgende opleiding
         document.getElementById("kiezer")?.scrollIntoView({ behavior: "smooth", block: "start" });
       }));
     }
@@ -367,11 +368,24 @@ if (oplCascadeEl && vraagveld) {
 
 /* ── sessie-hygiëne (alleen ingelogd): idle-uitlog + keepalive ────────────────
    Server-TTL is 15 min vanaf het laatste request; /api/ping houdt die gelijk met de client-timer.
+   Tabs delen één sessie (cookie): de laatste activiteit staat daarom ook in localStorage, zodat een
+   actieve tab een idle tab (en dus de gedeelde sessie) in leven houdt.
    window.__IDLE_MS__ overschrijft de grens (alleen voor de UI-smoke). */
 if ((window.__GIDS__ || {}).rol) {
   const IDLE_MS = window.__IDLE_MS__ || 15 * 60 * 1000;
   const PING_MS = 60 * 1000;
-  let laatsteActiviteit = Date.now(), laatstePing = 0, pingTimer = null;
+  const OPSLAG_SLEUTEL = "gids.laatsteActiviteit";
+  const OPSLAG_MS = Math.min(1000, IDLE_MS / 5);   // max. 1 schrijfactie per seconde
+  let laatsteActiviteit = Date.now(), laatstePing = 0, pingTimer = null, laatsteOpslag = 0;
+
+  const naarOpslag = (nu) => {
+    if (nu - laatsteOpslag < OPSLAG_MS) return;
+    laatsteOpslag = nu;
+    try { localStorage.setItem(OPSLAG_SLEUTEL, String(nu)); } catch (e) { /* storage geblokkeerd: dan telt alleen deze tab */ }
+  };
+  const uitOpslag = () => { try { return Number(localStorage.getItem(OPSLAG_SLEUTEL)) || 0; } catch (e) { return 0; } };
+  // Laatste activiteit van deze tab of van een andere tab met dezelfde sessie.
+  const laatsteGezamenlijk = () => Math.max(laatsteActiviteit, uitOpslag());
 
   const uitloggen = () => location.assign("/uitloggen?reden=inactief");
   const ping = () => {
@@ -381,9 +395,11 @@ if ((window.__GIDS__ || {}).rol) {
   const activiteit = () => {
     const nu = Date.now();
     // Tab wakker na slaapstand/achtergrond terwijl de timer nog niet vuurde: de server-sessie is
-    // dan al verlopen, dus niet als activiteit tellen maar direct uitloggen.
-    if (nu - laatsteActiviteit >= IDLE_MS) { uitloggen(); return; }
+    // dan al verlopen, dus niet als activiteit tellen maar direct uitloggen. (Goedkope lokale test
+    // eerst; localStorage alleen lezen als die al aanslaat.)
+    if (nu - laatsteActiviteit >= IDLE_MS && nu - laatsteGezamenlijk() >= IDLE_MS) { uitloggen(); return; }
     laatsteActiviteit = nu;
+    naarOpslag(nu);
     // Max. 1 ping per minuut: meteen als het kan, anders één keer aan het eind van het venster
     // (zodat de server nooit eerder verloopt dan de client-timer).
     const wacht = PING_MS - (nu - laatstePing);
@@ -393,15 +409,19 @@ if ((window.__GIDS__ || {}).rol) {
   ["mousemove", "keydown", "scroll", "click"].forEach((ev) =>
     window.addEventListener(ev, activiteit, { passive: true, capture: true }));
 
-  // Eén timer; bij afloop kijkt hij naar de échte tijd sinds de laatste activiteit
-  // (geen timer-reset per mousemove, en robuust tegen vertraagde timers).
+  // Eén timer; bij afloop kijkt hij naar de échte tijd sinds de laatste activiteit (ook van andere
+  // tabs): geen timer-reset per mousemove, en robuust tegen vertraagde timers.
   const controleer = () => {
-    const rest = IDLE_MS - (Date.now() - laatsteActiviteit);
+    const rest = IDLE_MS - (Date.now() - laatsteGezamenlijk());
     if (rest <= 0) uitloggen(); else setTimeout(controleer, rest);
   };
   setTimeout(controleer, IDLE_MS);
 
+  // Terug-knop na uitloggen kan een gecachte (bfcache) ingelogde pagina met het vorige gesprek tonen.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+
   // Meteen één ping bij laden: een GET ververst de server-sessie niet, de client-timer start hier
   // wél (anders kan de server na een herlaad eerder verlopen dan de client-timer).
+  naarOpslag(laatsteActiviteit);
   ping();
 }

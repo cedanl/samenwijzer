@@ -42,7 +42,7 @@
       </p>
       <div class="rise" style="transition-delay:.24s" id="start">
         <section class="kiezer" id="kiezer" aria-labelledby="kiezerTitel">
-          {% if request.query_params.get('reden') == 'inactief' %}<div class="banner-warn">Je bent uitgelogd wegens inactiviteit.</div>{% endif %}
+          {% if request.query_params.get('reden') == 'inactief' %}<div class="banner-warn">Je bent uitgelogd wegens inactiviteit. <a href="/login">Opnieuw inloggen</a></div>{% endif %}
           <div class="kiezer-kop">
             <h2 id="kiezerTitel">{% if rol == "docent" %}Jouw <span class="it">opleiding{{ "en" if opties|length != 1 else "" }}</span>{% else %}Welke studiegids is <span class="it">van jou?</span>{% endif %}</h2>
             {% if rol != "docent" %}<span class="mono">Tot 3 gidsen vergelijken</span>{% endif %}
