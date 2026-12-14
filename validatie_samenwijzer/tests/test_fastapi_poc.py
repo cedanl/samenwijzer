@@ -861,3 +861,15 @@ def test_index_docent_toont_opleidingen(maak_client, conn, seed):
 
 def test_index_publiek_houdt_cascade(client):
     assert 'id="oplCascade"' in client.get("/").text
+
+
+def test_index_docent_zonder_opleidingen_toont_melding(maak_client, seed):
+    mid = seed.mentor("leeg-docent", instelling="kwic")  # mentor, geen gekoppelde OER
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": mid, "naam": "leeg-docent"}
+    html = maak_client(sessie=s).get("/").text
+    assert "Er zijn nog geen opleidingen aan je account gekoppeld" in html
+    assert 'class="mono geen-opties"' in html
+    assert "data-oer-id" not in html  # geen opleiding-knoppen

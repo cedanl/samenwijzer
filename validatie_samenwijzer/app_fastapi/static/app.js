@@ -331,6 +331,7 @@ if (oplCascadeEl && vraagveld) {
     const opties = G.opties || [];
     const kies = (id) => werkVraagveldBij({ ids: [Number(id)], aantal: 1, stappen: 4, klaar: true });
     if (opties.length === 1) {
+      document.querySelector("#docentOpties [data-oer-id]")?.classList.add("gekozen");
       kies(opties[0].oer_id);
     } else if (opties.length >= 2) {
       const knoppen = document.querySelectorAll("#docentOpties [data-oer-id]");
