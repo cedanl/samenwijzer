@@ -14,11 +14,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import seed_docent_testaccounts as prov  # noqa: E402
 
-from validatie_samenwijzer import db  # noqa: E402
+from validatie_samenwijzer import db, opleiding  # noqa: E402
 
 # kwic-allowlist (scope.ZICHTBARE_OPLEIDINGEN): {25122, 25779}
 KWIC = "kwic"
 KWIC_DISPLAY = "KW1C"
+# deltion-allowlist: {23285, 25696, 25655}
+DELTION = "deltion"
+DELTION_DISPLAY = "Deltion College"
 
 
 def _aantal_mentoren(conn) -> int:
@@ -80,45 +83,63 @@ def test_bestaande_handle_wordt_niet_gedupliceerd(conn, seed):
     assert _gekoppelde_oers(conn, "docent-a") == {oer_id}
 
 
-def test_zelfde_opleiding_onder_meerdere_crebos_alleen_nieuwste_crebo(conn, seed, caplog):
-    oud = seed.oer(
-        "Verpleegkunde", crebo="25122", cohort="2024", instelling=KWIC, display=KWIC_DISPLAY
+def test_zelfde_opleidingsnaam_onder_meerdere_crebos_koppelt_ze_allemaal(conn, seed):
+    # Deltion-situatie: twee crebo's met dezelfde (schoongemaakte) opleidingsnaam. De mapping is
+    # leidend; er wordt niet op opleidingsnaam samengevoegd.
+    raw_a = "23285_BOL_2025__Pedagogisch_Werk"
+    raw_b = "25696_BOL_2025__Pedagogisch_Werk"
+    assert opleiding.schoon_opleiding_naam(raw_a, "23285") == opleiding.schoon_opleiding_naam(
+        raw_b, "25696"
     )
-    nieuw_bol = seed.oer(
-        "Verpleegkunde",
-        crebo="25779",
-        cohort="2025",
-        leerweg="BOL",
-        instelling=KWIC,
-        display=KWIC_DISPLAY,
+    eerste = seed.oer(
+        raw_a, crebo="23285", cohort="2025", instelling=DELTION, display=DELTION_DISPLAY
     )
-    nieuw_bbl = seed.oer(
-        "Verpleegkunde",
-        crebo="25779",
-        cohort="2025",
-        leerweg="BBL",
-        instelling=KWIC,
-        display=KWIC_DISPLAY,
+    tweede = seed.oer(
+        raw_b, crebo="25696", cohort="2025", instelling=DELTION, display=DELTION_DISPLAY
     )
 
-    with caplog.at_level("INFO"):
-        prov.provision(
-            conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122", "25779"]}]
-        )
+    prov.provision(
+        conn, [{"handle": "docent-a", "instelling": DELTION, "crebos": ["23285", "25696"]}]
+    )
 
-    gekoppeld = _gekoppelde_oers(conn, "docent-a")
-    assert gekoppeld == {nieuw_bol, nieuw_bbl}  # alle leerwegen van de winnende crebo
-    assert oud not in gekoppeld
-    assert "25122" in caplog.text  # het weggelaten crebo wordt gelogd, niet stil genegeerd
+    assert _gekoppelde_oers(conn, "docent-a") == {eerste, tweede}
 
 
-def test_verschillende_opleidingsnamen_houden_elk_hun_crebo(conn, seed):
-    verpleging = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
-    helpende = seed.oer("Helpende Zorg", crebo="25779", instelling=KWIC, display=KWIC_DISPLAY)
+def test_alle_leerwegen_van_elke_genoemde_crebo_worden_gekoppeld(conn, seed):
+    bol = seed.oer(
+        "Verpleegkunde", crebo="25122", leerweg="BOL", instelling=KWIC, display=KWIC_DISPLAY
+    )
+    bbl = seed.oer(
+        "Verpleegkunde", crebo="25122", leerweg="BBL", instelling=KWIC, display=KWIC_DISPLAY
+    )
+    ander = seed.oer("Helpende Zorg", crebo="25779", instelling=KWIC, display=KWIC_DISPLAY)
 
     prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122", "25779"]}])
 
-    assert _gekoppelde_oers(conn, "docent-a") == {verpleging, helpende}
+    assert _gekoppelde_oers(conn, "docent-a") == {bol, bbl, ander}
+
+
+def test_per_crebo_alleen_het_nieuwste_cohort(conn, seed):
+    oud = seed.oer(
+        "Mbo Verpleegkundige",
+        crebo="25655",
+        cohort="2024",
+        instelling=DELTION,
+        display=DELTION_DISPLAY,
+    )
+    nieuw = seed.oer(
+        "Mbo Verpleegkundige",
+        crebo="25655",
+        cohort="2025",
+        instelling=DELTION,
+        display=DELTION_DISPLAY,
+    )
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": DELTION, "crebos": ["25655"]}])
+
+    gekoppeld = _gekoppelde_oers(conn, "docent-a")
+    assert gekoppeld == {nieuw}
+    assert oud not in gekoppeld
 
 
 def test_zonder_in_scope_oers_geen_account(conn, seed, caplog):
@@ -135,7 +156,7 @@ def test_zonder_in_scope_oers_geen_account(conn, seed, caplog):
 def test_oer_van_andere_instelling_wordt_genegeerd(conn, seed):
     # crebo 25122 is alleen voor kwic in-scope; dezelfde crebo bij deltion telt niet mee
     kwic = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
-    seed.oer("Verpleegkunde", crebo="25122", instelling="deltion", display="Deltion College")
+    seed.oer("Verpleegkunde", crebo="25122", instelling=DELTION, display=DELTION_DISPLAY)
 
     prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}])
 

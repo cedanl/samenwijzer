@@ -1,8 +1,9 @@
 """Provisioning van docent-testaccounts (mentor-type) gekoppeld aan hun in-scope OER's.
 
 Draait ADDITIEF na ``seed_bulk`` (geen reset): maakt per handle één mentor-account (idempotent) en
-koppelt dat aan de zichtbare OER's van de opgegeven crebo's. De koppeling handle → instelling +
-crebo's komt uit een EXTERN, niet-getrackt JSON-bestand; er staan nooit echte namen in de repo.
+koppelt dat aan de zichtbare OER's (nieuwste cohort) van álle opgegeven crebo's. De koppeling
+handle → instelling + crebo's komt uit een EXTERN, niet-getrackt JSON-bestand; er staan nooit
+echte namen in de repo. De mapping is leidend: er wordt niet op opleidingsnaam samengevoegd.
 
 Mapping-formaat (lijst):
 
@@ -27,7 +28,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from validatie_samenwijzer import db, opleiding, scope
+from validatie_samenwijzer import db, scope
 from validatie_samenwijzer.auth import hash_wachtwoord
 
 logger = logging.getLogger(__name__)
@@ -35,40 +36,19 @@ logger = logging.getLogger(__name__)
 WACHTWOORD = "Welkom123"
 
 
-def _nieuwste_crebo_per_opleiding(rijen: list[sqlite3.Row]) -> list[sqlite3.Row]:
-    """Houd per opleidingsnaam alleen de rijen van de nieuwste crebo.
-
-    Nieuwste = hoogste cohort (4-cijferig jaar, lexicaal); bij gelijk cohort het hoogste crebo-
-    nummer. Alle leerwegen van de winnende crebo blijven; verschillende opleidingsnamen houden
-    elk hun eigen crebo.
-    """
-    per_naam: dict[str, dict[str, list[sqlite3.Row]]] = {}
-    for r in rijen:
-        naam = opleiding.schoon_opleiding_naam(r["opleiding"], r["crebo"])
-        per_naam.setdefault(naam, {}).setdefault(str(r["crebo"]), []).append(r)
-
-    behouden: list[sqlite3.Row] = []
-    for naam, per_crebo in per_naam.items():
-        winnaar = max(
-            per_crebo,
-            key=lambda crebo: (max(str(r["cohort"] or "") for r in per_crebo[crebo]), int(crebo)),
-        )
-        weggelaten = sorted(set(per_crebo) - {winnaar})
-        if weggelaten:
-            logger.info("Opleiding %r: crebo %s behouden, %s weggelaten", naam, winnaar, weggelaten)
-        behouden.extend(per_crebo[winnaar])
-    return behouden
-
-
 def _los_oers_op(conn: sqlite3.Connection, instelling: str, crebos: list[str]) -> list[sqlite3.Row]:
-    """In-scope OER-rijen (nieuwste cohort) voor ``instelling`` + ``crebos``, ontdubbeld."""
+    """In-scope OER-rijen voor ``instelling`` + ``crebos``: alleen het nieuwste cohort per crebo.
+
+    De mapping is leidend: elke genoemde in-scope crebo houdt al zijn leerwegen; er wordt niet op
+    opleidingsnaam samengevoegd.
+    """
     gewenst = {str(c) for c in crebos}
     kandidaten = [
         r
         for r in db.get_alle_oers_met_instelling(conn)
         if str(r["naam"]) == instelling and str(r["crebo"]) in gewenst
     ]
-    return _nieuwste_crebo_per_opleiding(scope.filter_zichtbare_rijen(kandidaten))
+    return scope.filter_zichtbare_rijen(kandidaten)
 
 
 def provision(conn: sqlite3.Connection, mapping: list[dict]) -> None:
@@ -83,6 +63,9 @@ def provision(conn: sqlite3.Connection, mapping: list[dict]) -> None:
         if not rijen:
             logger.warning("Geen in-scope OER's voor handle %s; account overgeslagen", handle)
             continue
+        buiten_scope = sorted({str(c) for c in item["crebos"]} - {str(r["crebo"]) for r in rijen})
+        if buiten_scope:
+            logger.debug("Handle %s: crebo's zonder in-scope OER: %s", handle, buiten_scope)
 
         bestaand = db.get_mentor_by_naam(conn, handle)
         if bestaand is not None:
