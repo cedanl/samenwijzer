@@ -295,6 +295,18 @@ def test_toegang_met_fout_wachtwoord_blijft_dicht(maak_client):
     assert c.post("/api/reset").status_code == 401
 
 
+def test_ping_vereist_toegang(maak_client):
+    c = maak_client(toegang=False)
+    assert c.post("/api/ping").status_code == 401
+
+
+def test_ping_bewaart_sessie(client):
+    store = client.app.state.deps.sessie_store
+    voor = len(store.bewaard)
+    assert client.post("/api/ping").status_code == 204
+    assert len(store.bewaard) > voor
+
+
 def test_api_index_serveert_landing(client):
     r = client.get("/")
     assert r.status_code == 200 and "/static/app.css" in r.text

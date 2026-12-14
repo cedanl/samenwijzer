@@ -25,7 +25,7 @@ from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, Form, Request
+from fastapi import APIRouter, FastAPI, Form, Request, Response
 from fastapi.responses import (
     FileResponse,
     JSONResponse,
@@ -551,6 +551,13 @@ def api_reset(request: Request):
     else:
         s.reset()
     return JSONResponse({"ok": True})
+
+
+@router.post("/api/ping")
+def api_ping() -> Response:
+    """Keepalive bij gebruikersactiviteit: de middleware bewaart de sessie (niet-GET), wat
+    ``laatst_gebruikt`` ververst. Achter de toegangspoort (/api/* → 401 zonder toegang)."""
+    return Response(status_code=204)
 
 
 @router.get("/api/geschiedenis")
