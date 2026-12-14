@@ -40,7 +40,7 @@ from app_fastapi import data
 from app_fastapi.auth import auth_mentor, auth_student
 from app_fastapi.context import ChatContext, laad_context
 from app_fastapi.deps import AppDeps, deps_van
-from app_fastapi.sessie import bewaar_sessie, get_sessie
+from app_fastapi.sessie import bewaar_sessie, bewaar_sessie_als_actueel, get_sessie
 from validatie_samenwijzer import db, instellingen, scope
 from validatie_samenwijzer.bron_catalogus import resolve_oer_pad
 from validatie_samenwijzer.chat import (
@@ -400,6 +400,7 @@ async def api_chat(request: Request):
         return JSONResponse({"error": "ongeldige json"}, status_code=400)
     vraag = body.get("vraag", "").strip()
     s = get_sessie(request)
+    epoch_start = s.epoch  # wijzigt de opgeslagen epoch tijdens de stream → late save overslaan
     berichten = s.gesprek.berichten_voor_model(vraag)
     beurt = s.gesprek.begin_beurt(vraag)
     systeem = s.oer_systeem
@@ -412,7 +413,7 @@ async def api_chat(request: Request):
     def _leg_afgebroken_vast() -> None:
         """Bewaar vraag + gedeeltelijk antwoord als afgebroken beurt (eenmalig, thread-veilig)."""
         if beurt.breek_af():
-            bewaar_sessie(request)
+            bewaar_sessie_als_actueel(request, epoch_start)
 
     def stream():
         t_start = time.perf_counter()
@@ -466,7 +467,7 @@ async def api_chat(request: Request):
             )
             if not beurt.rond_af([asdict(b) for b in bronnen]):
                 return  # tijdens het wachten al als afgebroken vastgelegd (heartbeat-timeout)
-            bewaar_sessie(request)
+            bewaar_sessie_als_actueel(request, epoch_start)
             log.info(
                 "chat-beurt klaar: modus=%s domeinen=%d ttft_s=%s totaal_s=%.2f "
                 "tekens=%d bronnen=%d",

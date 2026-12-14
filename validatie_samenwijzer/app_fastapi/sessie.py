@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import sqlite3
 import time
 import uuid
@@ -27,6 +28,8 @@ from validatie_samenwijzer.gesprek import MAX_GESCHIEDENIS, Gesprek  # noqa: F40
 
 if TYPE_CHECKING:
     from app_fastapi.context import ChatContext
+
+log = logging.getLogger("oer_poc")  # zelfde logger als main.py (chat-beurt-regels)
 
 
 @dataclass
@@ -47,6 +50,10 @@ class Sessie:
     # Ingelogde gebruiker (None = publiek)
     rol: str | None = None  # "student" | "mentor" | "docent"
     gebruiker: dict | None = None  # {id, naam, studentnummer?}
+    # Telt de ingrepen die een lopende chat-beurt ongeldig maken (opleiding kiezen, reset,
+    # nieuw gesprek, uitloggen). `/api/chat` slaat zijn stale kopie niet op als de epoch
+    # intussen veranderde.
+    epoch: int = 0
 
     def laad_context(self, ctx: ChatContext) -> None:
         """Neem een geladen :class:`ChatContext` over — de enige plek die deze velden zet.
@@ -62,10 +69,12 @@ class Sessie:
         self.oer_ids = list(ctx.oer_ids)
         self.bron_register = [dict(b) for b in ctx.bron_register]
         self.wachtende_vraag = None
+        self.epoch += 1
 
     def nieuw_gesprek(self) -> None:
         """Wis alleen het gesprek (OER-context blijft — ingelogde pagina's)."""
         self.gesprek.reset()
+        self.epoch += 1
 
     def reset(self) -> None:
         """Wis alle chat-/OER-state (publiek 'nieuw gesprek' of na uitloggen)."""
@@ -78,6 +87,7 @@ class Sessie:
         self.domeinen = []
         self.bron_register = []
         self.wachtende_vraag = None
+        self.epoch += 1
 
     def uitloggen(self) -> None:
         """Wis alles inclusief login."""
@@ -226,3 +236,24 @@ def bewaar_sessie(request) -> None:
     sid = getattr(request.state, "sid", None)
     if sessie is not None and sid:
         _store_van(request).bewaar(sid, sessie)
+
+
+def bewaar_sessie_als_actueel(request, epoch_start: int) -> bool:
+    """Persisteer de gecachete sessie alleen als de opgeslagen sessie niet intussen is gewijzigd.
+
+    Voor ``/api/chat``: de sessie wordt aan het begin van de request geladen en pas na de
+    (lange) stream teruggeschreven. Is de opgeslagen ``epoch`` sindsdien veranderd (opleiding
+    gewisseld, nieuw gesprek, uitgelogd) of de sessie verdwenen (verlopen), dan zou die late
+    save de gelijktijdige wijziging terugdraaien: sla dan niet op. Geeft aan of er is bewaard.
+    """
+    sid = getattr(request.state, "sid", None)
+    huidig = _store_van(request).laad(sid) if sid else None
+    if huidig is None or huidig.epoch != epoch_start:
+        log.info(
+            "chat-save overgeslagen: sessie intussen gewijzigd of verlopen (epoch %s -> %s)",
+            epoch_start,
+            None if huidig is None else huidig.epoch,
+        )
+        return False
+    bewaar_sessie(request)
+    return True
