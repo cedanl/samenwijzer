@@ -273,14 +273,17 @@ ovClose.addEventListener("click", () => {
   overlay.classList.remove("open"); document.body.style.overflow = "";
 });
 
-ovReset.addEventListener("click", async () => {
+/* Wist gesprek + gekozen studiegids (server én UI) en sluit de overlay. Gedeeld door
+   "Nieuw gesprek" en "Wissel opleiding". */
+async function resetGesprek() {
   await fetch("/api/reset", { method: "POST" });
   overlay.classList.remove("open"); document.body.style.overflow = "";
   thread.innerHTML = ""; picker.innerHTML = ""; ovLabels.innerHTML = "";
   setBanner(false); _gehydrateerd = false;
   pdfFrame.style.display = "none"; pdfFrame.innerHTML = ""; oerIds = [];
   if (kiezer) kiezer.reset();
-});
+}
+ovReset.addEventListener("click", resetGesprek);
 
 ovAsk.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -342,7 +345,63 @@ if (oplCascadeEl && vraagveld) {
       }));
     }
     // 0 opties: vraagveld blijft locked; de template toont een melding.
+
+    // Wissel opleiding: gesprek leeg, selectie weg, vraagveld weer op slot, terug naar de kiezer.
+    // De rol blijft (geen her-login). Bij één opleiding is er niets om naar te wisselen.
+    const wisselKnoppen = ["ovWissel", "navWissel"].map((id) => document.getElementById(id)).filter(Boolean);
+    if (opties.length < 2) {
+      wisselKnoppen.forEach((el) => { el.style.display = "none"; });
+    } else {
+      wisselKnoppen.forEach((el) => el.addEventListener("click", async (e) => {
+        e.preventDefault();
+        await resetGesprek();
+        document.querySelectorAll("#docentOpties [data-oer-id]").forEach((b) => b.classList.remove("gekozen"));
+        werkVraagveldBij({ ids: [], aantal: 0, stappen: 0, klaar: false });
+        document.getElementById("kiezer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }));
+    }
   } else {
     laadOplBoom().then((boom) => { kiezer = bouwCascade(oplCascadeEl, boom, null, { onChange: werkVraagveldBij }); });
   }
+}
+
+/* ── sessie-hygiëne (alleen ingelogd): idle-uitlog + keepalive ────────────────
+   Server-TTL is 15 min vanaf het laatste request; /api/ping houdt die gelijk met de client-timer.
+   window.__IDLE_MS__ overschrijft de grens (alleen voor de UI-smoke). */
+if ((window.__GIDS__ || {}).rol) {
+  const IDLE_MS = window.__IDLE_MS__ || 15 * 60 * 1000;
+  const PING_MS = 60 * 1000;
+  let laatsteActiviteit = Date.now(), laatstePing = 0, pingTimer = null;
+
+  const uitloggen = () => location.assign("/uitloggen?reden=inactief");
+  const ping = () => {
+    laatstePing = Date.now(); pingTimer = null;
+    fetch("/api/ping", { method: "POST" }).catch(() => {});
+  };
+  const activiteit = () => {
+    const nu = Date.now();
+    // Tab wakker na slaapstand/achtergrond terwijl de timer nog niet vuurde: de server-sessie is
+    // dan al verlopen, dus niet als activiteit tellen maar direct uitloggen.
+    if (nu - laatsteActiviteit >= IDLE_MS) { uitloggen(); return; }
+    laatsteActiviteit = nu;
+    // Max. 1 ping per minuut: meteen als het kan, anders één keer aan het eind van het venster
+    // (zodat de server nooit eerder verloopt dan de client-timer).
+    const wacht = PING_MS - (nu - laatstePing);
+    if (wacht <= 0) ping();
+    else if (!pingTimer) pingTimer = setTimeout(ping, wacht);
+  };
+  ["mousemove", "keydown", "scroll", "click"].forEach((ev) =>
+    window.addEventListener(ev, activiteit, { passive: true, capture: true }));
+
+  // Eén timer; bij afloop kijkt hij naar de échte tijd sinds de laatste activiteit
+  // (geen timer-reset per mousemove, en robuust tegen vertraagde timers).
+  const controleer = () => {
+    const rest = IDLE_MS - (Date.now() - laatsteActiviteit);
+    if (rest <= 0) uitloggen(); else setTimeout(controleer, rest);
+  };
+  setTimeout(controleer, IDLE_MS);
+
+  // Meteen één ping bij laden: een GET ververst de server-sessie niet, de client-timer start hier
+  // wél (anders kan de server na een herlaad eerder verlopen dan de client-timer).
+  ping();
 }

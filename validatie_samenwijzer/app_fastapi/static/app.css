@@ -60,6 +60,14 @@ nav .wrap { display: flex; align-items: center; justify-content: space-between; 
 .nav-cta { background: var(--ink); color: var(--paper); padding: .55rem 1.1rem; border-radius: 999px; font-weight: 600; font-size: .92rem; transition: transform .25s var(--ease), background .25s; }
 .nav-cta:hover { transform: translateY(-2px); background: var(--vermilion); }
 @media (max-width: 720px) { nav:not(.appnav) .nav-right a.mono { display: none; } nav:not(.appnav) .nav-right a.mono.docent-nav { display: inline-flex; } }
+/* Docent op smal scherm: de CTA "Kies je opleiding" valt weg (de kiezer staat direct onder de nav en
+   "Wissel opleiding" doet hetzelfde) zodat Wissel + Uitloggen niet in een knijpkaart belanden. */
+@media (max-width: 720px) {
+  nav:not(.appnav) .nav-right { gap: .9rem; }
+  nav:not(.appnav) .nav-right a.docent-nav { white-space: nowrap; font-size: .68rem; letter-spacing: .04em; }
+  nav:not(.appnav):has(.docent-nav) .brand { font-size: .9rem; }
+  nav:not(.appnav):has(.docent-nav) .nav-cta { display: none; }
+}
 .rise { opacity: 0; transform: translateY(26px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
 .rise.in { opacity: 1; transform: none; }
 header.hero { padding: 150px 0 90px; position: relative; }
