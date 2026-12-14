@@ -310,6 +310,11 @@ def test_landing_toont_eerst_de_kiezer_en_dan_het_vraagveld(client):
     assert 'class="vraagveld locked"' in html
 
 
+def test_index_heeft_inlog_link(client):
+    html = client.get("/").text
+    assert 'href="/login"' in html
+
+
 def test_static_assets_hebben_cache_bust_versie(client):
     """Cache-busting: terugkerende bezoekers moeten een gewijzigde app.js/app.css oppikken
     zonder hard-refresh — static_url() hangt ?v=<mtime> aan elk static-asset-path."""
