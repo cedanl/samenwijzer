@@ -194,7 +194,7 @@ def test_sessiestore_laad_onbekende_sid_is_none():
 
 def test_sessiestore_ttl_verwijdert_verouderd():
     klok = [1_000_000.0]
-    store = SessieStore(":memory:", ttl_seconden=100, klok=lambda: klok[0])
+    store = SessieStore(":memory:", ttl_seconden=100, ttl_publiek=100, klok=lambda: klok[0])
     store.bewaar("oud", Sessie())
     klok[0] += 200  # voorbij de TTL
     store.bewaar("nieuw", Sessie())  # triggert lazy opruiming
@@ -674,6 +674,54 @@ def test_chat_lage_relevantie_stuurt_geen_status(maak_client, stub_context):
 def test_api_reset_ok(client):
     r = client.post("/api/reset")
     assert r.status_code == 200 and r.json()["ok"] is True
+
+
+def _docent_met_oer_context() -> Sessie:
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": 1, "naam": "reset-docent"}
+    s.oer_systeem = "OER-tekst van de oude opleiding"
+    s.oer_ids = [7]
+    s.oer_labels = ["Kok"]
+    s.bron_register = [{"bron": "oer", "oer_id": 7}]
+    s.gesprek.voeg_beurt_toe("hoi", "dag")
+    return s
+
+
+def test_api_reset_alles_wist_oer_context_van_docent_maar_houdt_rol(maak_client):
+    """Wissel opleiding (`alles: true`): OER + gesprek weg, login blijft."""
+    s = _docent_met_oer_context()
+    epoch = s.epoch
+    r = maak_client(sessie=s).post("/api/reset", json={"alles": True})
+    assert r.status_code == 200
+    assert s.oer_systeem is None
+    assert s.oer_ids == []
+    assert s.bron_register == []
+    assert s.gesprek.naar_lijst() == []
+    assert s.rol == "docent" and s.gebruiker == {"id": 1, "naam": "reset-docent"}
+    assert s.epoch > epoch
+
+
+def test_api_reset_zonder_flag_houdt_oer_context_van_docent(maak_client):
+    """Nieuw gesprek (geen/lege body of `alles: false`): alleen het gesprek wist."""
+    for kwargs in ({}, {"json": {}}, {"json": {"alles": False}}, {"content": b"niet-json"}):
+        s = _docent_met_oer_context()
+        r = maak_client(sessie=s).post("/api/reset", **kwargs)
+        assert r.status_code == 200, kwargs
+        assert s.oer_systeem == "OER-tekst van de oude opleiding", kwargs
+        assert s.oer_ids == [7] and s.bron_register, kwargs
+        assert s.gesprek.naar_lijst() == [], kwargs
+        assert s.rol == "docent", kwargs
+
+
+def test_api_reset_publiek_wist_altijd_alles(maak_client):
+    s = Sessie()
+    s.toegang = True
+    s.oer_systeem = "x"
+    s.oer_ids = [3]
+    maak_client(sessie=s).post("/api/reset")
+    assert s.oer_systeem is None and s.oer_ids == []
 
 
 def test_api_geschiedenis_geeft_beurten(client):

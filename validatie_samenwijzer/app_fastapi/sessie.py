@@ -116,11 +116,16 @@ class Sessie:
 
 
 # ── SQLite-backed store (productie: 1 machine, overleeft app-restarts + TTL) ──────
-_TTL_SECONDEN = 15 * 60  # inactieve sessies vervallen na 15 minuten
+_TTL_SECONDEN = 15 * 60  # idle-TTL voor een ingelogde sessie (rol gezet): gedeelde werkplek
+_TTL_PUBLIEK = 6 * 3600  # idle-TTL voor een publieke / toegang-only sessie (geen rol)
 
 
 class SessieStore:
     """SQLite-store voor sessies (write-through, TTL-opruiming bij elke ``bewaar``).
+
+    De idle-TTL is rol-afhankelijk: ``ttl_seconden`` (15 min) voor een ingelogde sessie,
+    ``ttl_publiek`` (6 u) voor een publieke sessie zonder rol — zo blijft de publieke
+    kiezer-flow ongemoeid terwijl een docent op een gedeelde werkplek snel uitvalt.
 
     Eén instantie per app (``AppDeps.sessie_store``). De verbinding opent lazy bij het eerste
     gebruik en wordt gedeeld over threads (``check_same_thread=False``) — één machine, één
@@ -132,10 +137,12 @@ class SessieStore:
         pad: str | Path,
         *,
         ttl_seconden: float = _TTL_SECONDEN,
+        ttl_publiek: float = _TTL_PUBLIEK,
         klok: Callable[[], float] = time.time,
     ) -> None:
         self.pad = str(pad)
         self.ttl_seconden = ttl_seconden
+        self.ttl_publiek = ttl_publiek
         self._klok = klok
         self._conn: sqlite3.Connection | None = None
 
@@ -161,8 +168,10 @@ class SessieStore:
         self._conn = None
 
     def _verwijder_verouderd(self, nu: float) -> None:
+        # Langste grens (publiek): nooit een publieke rij te vroeg wissen. Ingelogde rijen
+        # ouder dan ``ttl_seconden`` worden autoritatief door ``laad`` verwijderd bij toegang.
         self._store().execute(
-            "DELETE FROM sessies WHERE laatst_gebruikt < ?", (nu - self.ttl_seconden,)
+            "DELETE FROM sessies WHERE laatst_gebruikt < ?", (nu - self.ttl_publiek,)
         )
         self._store().commit()
 
@@ -185,9 +194,10 @@ class SessieStore:
         ``kandidaten``) worden genegeerd, ontbrekende velden krijgen hun default. Een
         onleesbare rij laat de sessie netjes vervallen i.p.v. een harde 500 te geven.
 
-        Een sessie die langer dan ``ttl_seconden`` ongebruikt is, geldt als verlopen: de rij
-        wordt verwijderd en er komt ``None`` terug. Zo kan een verlopen sid niet herleven
-        (de TTL-opruiming in ``bewaar`` komt te laat: die draait pas ná de handler).
+        Een sessie die langer dan haar idle-TTL ongebruikt is (``ttl_seconden`` ingelogd,
+        ``ttl_publiek`` zonder rol), geldt als verlopen: de rij wordt verwijderd en er komt
+        ``None`` terug. Zo kan een verlopen sid niet herleven (de TTL-opruiming in ``bewaar``
+        komt te laat: die draait pas ná de handler).
         """
         row = (
             self._store()
@@ -196,14 +206,16 @@ class SessieStore:
         )
         if row is None:
             return None
-        if self._klok() - row[1] > self.ttl_seconden:
+        try:
+            sessie = Sessie.uit_dict(json.loads(row[0]))
+        except (TypeError, ValueError, AttributeError):
+            return None
+        ttl = self.ttl_seconden if sessie.rol else self.ttl_publiek
+        if self._klok() - row[1] > ttl:
             self._store().execute("DELETE FROM sessies WHERE sid = ?", (sid,))
             self._store().commit()
             return None
-        try:
-            return Sessie.uit_dict(json.loads(row[0]))
-        except (TypeError, ValueError, AttributeError):
-            return None
+        return sessie
 
 
 def _store_van(request) -> SessieStore:

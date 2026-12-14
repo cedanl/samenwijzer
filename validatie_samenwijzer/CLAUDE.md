@@ -86,10 +86,11 @@ re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WAC
   Routes en `chat.py` raken de `{"role","content"}`-lijst niet direct aan; opslagsleutel in
   `sessies.db` blijft `chat_history`.
 - **Sessiestate server-side** (`sessie.SessieStore` op `AppDeps.sessie_store`, SQLite
-  `data/sessies.db` via `SESSIE_DB_PATH`, idle-TTL 15 min (gehandhaafd op `laad` én
-  `bewaar`); cookie draagt alleen een `sid` en is een sessie-cookie (browser dicht = uit)). Dus **één Fly-machine** en de store overleeft geen redeploy. De middleware bewaart alleen
+  `data/sessies.db` via `SESSIE_DB_PATH`, idle-TTL **rol-afhankelijk**: 15 min ingelogd /
+  6 u publiek (gehandhaafd op `laad`; `bewaar` ruimt op de publieke grens); cookie draagt alleen een `sid` en is een sessie-cookie (browser dicht = uit)). Dus **één Fly-machine** en de store overleeft geen redeploy. De middleware bewaart alleen
   bij niet-GET-requests (behalve `/api/chat`, dat zelf post-stream bewaart, en `/api/vervolgvragen`):
-  een GET die de sessie muteert moet `bewaar_sessie()` expliciet aanroepen.
+  een GET die de sessie muteert moet `bewaar_sessie()` expliciet aanroepen. `/api/chat` bewaakt met
+  een sessie-`epoch`: een mid-stream save overschrijft geen gelijktijdige wissel/kies/uitlog.
 - **Vier chat-bronnen**, allemaal full-document: OER (leidend) + KD + skills + instellingsregelingen
   (laders + caps in `bron_catalogus.py`: 500K / 300K / 50K / 300K). Alleen `BronCatalogus` kent de
   naam van een bron (promptkop + markertitel + register); `chat.bouw_prompt` is de enige

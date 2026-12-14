@@ -545,9 +545,13 @@ def api_oer_bestand(request: Request, oer_id: int, download: int = 0):
 
 
 @router.post("/api/reset")
-def api_reset(request: Request):
+async def api_reset(request: Request):
+    """Wis het gesprek. Publiek: alles. Ingelogd: alleen het gesprek (OER-context blijft),
+    tenzij de body ``{"alles": true}`` meegeeft ("Wissel opleiding": OER + gesprek, rol blijft)."""
+    body = await _json_body(request) or {}
+    alles = body.get("alles") is True
     s = get_sessie(request)
-    if s.rol:  # ingelogd: OER-context blijft, alleen het gesprek wist
+    if s.rol and not alles:
         s.nieuw_gesprek()
     else:
         s.reset()

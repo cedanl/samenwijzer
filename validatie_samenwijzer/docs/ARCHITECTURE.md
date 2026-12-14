@@ -232,12 +232,13 @@ zodat het label matcht met wat de student in de dropdown koos.
 ## Sessiemodel
 
 Server-side sessie in `app_fastapi/sessie.py`: een `Sessie`-dataclass per gebruiker, bewaard in
-een `SessieStore` (SQLite op `SESSIE_DB_PATH`, default `data/sessies.db`, idle-TTL 15 min; één per app via
+een `SessieStore` (SQLite op `SESSIE_DB_PATH`, default `data/sessies.db`, idle-TTL rol-afhankelijk: 15 min ingelogd / 6 u publiek; één per app via
 `AppDeps.sessie_store`, `":memory:"` in tests) die proces-restarts overleeft. De browser houdt alleen de door
 `SESSION_SECRET` ondertekende `SessionMiddleware`-cookie vast met daarin een `sid`-sleutel; die
 `sid` wijst naar het server-side `Sessie`-object. `get_sessie(request)` laadt/maakt het object,
 write-through naar de store gebeurt via middleware (mutaterende GET-routes roepen `bewaar_sessie()`
-expliciet aan).
+expliciet aan). `/api/chat` bewaakt met een sessie-`epoch` (telt elke wissel/kies/reset/uitlog): een
+mid-stream save overschrijft geen gelijktijdige wijziging.
 
 Relevante velden: `toegang` (algemene poort gepasseerd), `rol` (`"student"`/`"mentor"`/`None`),
 `gebruiker` (`{id, naam, studentnummer?}`), `oer_ids` + `oer_systeem` (geladen context),

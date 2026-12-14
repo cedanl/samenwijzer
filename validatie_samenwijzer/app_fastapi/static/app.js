@@ -273,17 +273,22 @@ ovClose.addEventListener("click", () => {
   overlay.classList.remove("open"); document.body.style.overflow = "";
 });
 
-/* Wist gesprek + gekozen studiegids (server én UI) en sluit de overlay. Gedeeld door
-   "Nieuw gesprek" en "Wissel opleiding". */
-async function resetGesprek() {
-  await fetch("/api/reset", { method: "POST" });
+/* Wist gesprek + gekozen studiegids (UI) en sluit de overlay. Gedeeld door "Nieuw gesprek"
+   (alles=false: server wist als docent alleen het gesprek) en "Wissel opleiding" (alles=true:
+   server wist ook de OER-context; de rol blijft). */
+async function resetGesprek(alles = false) {
+  await fetch("/api/reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ alles }),
+  });
   overlay.classList.remove("open"); document.body.style.overflow = "";
   thread.innerHTML = ""; picker.innerHTML = ""; ovLabels.innerHTML = "";
   setBanner(false); _gehydrateerd = false;
   pdfFrame.style.display = "none"; pdfFrame.innerHTML = ""; oerIds = [];
   if (kiezer) kiezer.reset();
 }
-ovReset.addEventListener("click", resetGesprek);
+ovReset.addEventListener("click", () => resetGesprek(false));
 
 ovAsk.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -354,7 +359,7 @@ if (oplCascadeEl && vraagveld) {
     } else {
       wisselKnoppen.forEach((el) => el.addEventListener("click", async (e) => {
         e.preventDefault();
-        await resetGesprek();
+        await resetGesprek(true);
         document.querySelectorAll("#docentOpties [data-oer-id]").forEach((b) => b.classList.remove("gekozen"));
         werkVraagveldBij({ ids: [], aantal: 0, stappen: 0, klaar: false });
         vraagInput.value = ""; ovAsk.querySelector("input").value = "";   // geen concept-tekst mee naar de volgende opleiding
