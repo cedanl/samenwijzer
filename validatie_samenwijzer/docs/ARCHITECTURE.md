@@ -232,7 +232,7 @@ zodat het label matcht met wat de student in de dropdown koos.
 ## Sessiemodel
 
 Server-side sessie in `app_fastapi/sessie.py`: een `Sessie`-dataclass per gebruiker, bewaard in
-een `SessieStore` (SQLite op `SESSIE_DB_PATH`, default `data/sessies.db`, TTL 6 uur; één per app via
+een `SessieStore` (SQLite op `SESSIE_DB_PATH`, default `data/sessies.db`, idle-TTL 15 min; één per app via
 `AppDeps.sessie_store`, `":memory:"` in tests) die proces-restarts overleeft. De browser houdt alleen de door
 `SESSION_SECRET` ondertekende `SessionMiddleware`-cookie vast met daarin een `sid`-sleutel; die
 `sid` wijst naar het server-side `Sessie`-object. `get_sessie(request)` laadt/maakt het object,
