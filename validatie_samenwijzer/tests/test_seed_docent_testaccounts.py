@@ -1,0 +1,167 @@
+"""Tests voor het provisioning-script van docent-testaccounts (mentor-type).
+
+Het script koppelt handles (geen echte namen) aan de in-scope OER's van hun opleidingen.
+De mapping komt in productie uit een extern, niet-getrackt bestand; hier geven we hem direct mee.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import seed_docent_testaccounts as prov  # noqa: E402
+
+from validatie_samenwijzer import db  # noqa: E402
+
+# kwic-allowlist (scope.ZICHTBARE_OPLEIDINGEN): {25122, 25779}
+KWIC = "kwic"
+KWIC_DISPLAY = "KW1C"
+
+
+def _aantal_mentoren(conn) -> int:
+    return conn.execute("SELECT COUNT(*) FROM mentoren").fetchone()[0]
+
+
+def _aantal_koppelingen(conn) -> int:
+    return conn.execute("SELECT COUNT(*) FROM mentor_oer").fetchone()[0]
+
+
+def _gekoppelde_oers(conn, handle: str) -> set[int]:
+    mentor = db.get_mentor_by_naam(conn, handle)
+    assert mentor is not None
+    return set(db.get_oer_ids_by_mentor_id(conn, mentor["id"]))
+
+
+def test_alleen_in_scope_crebos_worden_gekoppeld(conn, seed):
+    in_scope = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
+    buiten_scope = seed.oer("Kok", crebo="99999", instelling=KWIC, display=KWIC_DISPLAY)
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122", "99999"]}])
+
+    assert _gekoppelde_oers(conn, "docent-a") == {in_scope}
+    assert buiten_scope not in _gekoppelde_oers(conn, "docent-a")
+
+
+def test_account_krijgt_de_instelling_van_de_oers(conn, seed):
+    oer_id = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}])
+
+    mentor = db.get_mentor_by_naam(conn, "docent-a")
+    assert mentor["instelling_id"] == db.get_oer_document_by_id(conn, oer_id)["instelling_id"]
+
+
+def test_tweede_run_voegt_niets_dubbels_toe(conn, seed):
+    seed.oer("Verpleegkunde", crebo="25122", leerweg="BOL", instelling=KWIC, display=KWIC_DISPLAY)
+    seed.oer("Verpleegkunde", crebo="25122", leerweg="BBL", instelling=KWIC, display=KWIC_DISPLAY)
+    mapping = [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}]
+
+    prov.provision(conn, mapping)
+    mentoren, koppelingen = _aantal_mentoren(conn), _aantal_koppelingen(conn)
+    assert (mentoren, koppelingen) == (1, 2)
+
+    prov.provision(conn, mapping)
+
+    assert _aantal_mentoren(conn) == mentoren
+    assert _aantal_koppelingen(conn) == koppelingen
+
+
+def test_bestaande_handle_wordt_niet_gedupliceerd(conn, seed):
+    oer_id = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
+    bestaand_id = seed.mentor("docent-a", instelling=KWIC)
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}])
+
+    rijen = conn.execute("SELECT id FROM mentoren WHERE naam = ?", ("docent-a",)).fetchall()
+    assert [r["id"] for r in rijen] == [bestaand_id]
+    assert _gekoppelde_oers(conn, "docent-a") == {oer_id}
+
+
+def test_zelfde_opleiding_onder_meerdere_crebos_alleen_nieuwste_crebo(conn, seed, caplog):
+    oud = seed.oer(
+        "Verpleegkunde", crebo="25122", cohort="2024", instelling=KWIC, display=KWIC_DISPLAY
+    )
+    nieuw_bol = seed.oer(
+        "Verpleegkunde",
+        crebo="25779",
+        cohort="2025",
+        leerweg="BOL",
+        instelling=KWIC,
+        display=KWIC_DISPLAY,
+    )
+    nieuw_bbl = seed.oer(
+        "Verpleegkunde",
+        crebo="25779",
+        cohort="2025",
+        leerweg="BBL",
+        instelling=KWIC,
+        display=KWIC_DISPLAY,
+    )
+
+    with caplog.at_level("INFO"):
+        prov.provision(
+            conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122", "25779"]}]
+        )
+
+    gekoppeld = _gekoppelde_oers(conn, "docent-a")
+    assert gekoppeld == {nieuw_bol, nieuw_bbl}  # alle leerwegen van de winnende crebo
+    assert oud not in gekoppeld
+    assert "25122" in caplog.text  # het weggelaten crebo wordt gelogd, niet stil genegeerd
+
+
+def test_verschillende_opleidingsnamen_houden_elk_hun_crebo(conn, seed):
+    verpleging = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
+    helpende = seed.oer("Helpende Zorg", crebo="25779", instelling=KWIC, display=KWIC_DISPLAY)
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122", "25779"]}])
+
+    assert _gekoppelde_oers(conn, "docent-a") == {verpleging, helpende}
+
+
+def test_zonder_in_scope_oers_geen_account(conn, seed, caplog):
+    seed.oer("Kok", crebo="99999", instelling=KWIC, display=KWIC_DISPLAY)
+
+    with caplog.at_level("WARNING"):
+        prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["99999"]}])
+
+    assert db.get_mentor_by_naam(conn, "docent-a") is None
+    assert _aantal_mentoren(conn) == 0
+    assert "docent-a" in caplog.text
+
+
+def test_oer_van_andere_instelling_wordt_genegeerd(conn, seed):
+    # crebo 25122 is alleen voor kwic in-scope; dezelfde crebo bij deltion telt niet mee
+    kwic = seed.oer("Verpleegkunde", crebo="25122", instelling=KWIC, display=KWIC_DISPLAY)
+    seed.oer("Verpleegkunde", crebo="25122", instelling="deltion", display="Deltion College")
+
+    prov.provision(conn, [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}])
+
+    assert _gekoppelde_oers(conn, "docent-a") == {kwic}
+
+
+def test_laad_mapping_leest_extern_bestand(tmp_path):
+    pad = tmp_path / "mapping.json"
+    mapping = [{"handle": "docent-a", "instelling": KWIC, "crebos": ["25122"]}]
+    pad.write_text(json.dumps(mapping), encoding="utf-8")
+
+    assert prov.laad_mapping(pad) == mapping
+
+
+@pytest.mark.parametrize(
+    "inhoud",
+    [
+        {"handle": "docent-a"},  # geen lijst
+        [{"handle": "docent-a", "instelling": KWIC}],  # crebos ontbreekt
+        [{"handle": "", "instelling": KWIC, "crebos": ["25122"]}],  # lege handle
+        [{"handle": "docent-a", "instelling": KWIC, "crebos": "25122"}],  # crebos geen lijst
+    ],
+)
+def test_laad_mapping_weigert_ongeldige_invoer(tmp_path, inhoud):
+    pad = tmp_path / "mapping.json"
+    pad.write_text(json.dumps(inhoud), encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        prov.laad_mapping(pad)
