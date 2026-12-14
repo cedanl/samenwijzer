@@ -63,15 +63,20 @@ dezelfde look als de publieke route. Doel: drempelloze evaluatie van de gids per
   koppelt **alle** opgegeven in-scope crebo's — geen naam-gebaseerde samenvoeging. Alleen wanneer
   één opleiding écht hernummerd is (twee crebo's, zelfde opleiding) houdt scope het nieuwste cohort aan.
 
-## Roster (handles — namen blijven buiten de repo, in lokale mapping)
-| Handle | Instelling | Koppeling |
+## Roster (handles volgen een schema — echte namen alleen in de externe mapping)
+Handle-schema: `VoornaamAchternaam.Instellingsnaam` (tussenvoegsels klein, geen spaties,
+hoofdlettergevoelig), met instelling-suffixen `DeltionCollege`, `Curio`, `KWIC`, `GraafschapCollege`.
+De concrete naam→handle-koppeling staat uitsluitend in de externe, niet-getrackte mapping (zie
+anti-goals). Per instelling:
+
+| Instelling | Aantal | Koppeling |
 |---|---|---|
-| deltion-verpleegkunde | Deltion | 25655 |
-| deltion-pedagogisch-1/2 | Deltion | Pedagogisch Werk — beide crebo's {23285, 25696} (twee knoppen) |
-| curio-brood-banket | Curio | bakker-cluster (kiezen) |
-| curio-keuken-1/2 | Curio | kok-cluster (kiezen) |
-| kwic-1/2/3 | KWIC | {25122, 25779} (kiezen) |
-| graafschap-ict-media | Graafschap | ICT + mediavormgeving (kiezen) |
+| Deltion | 1 | 25655 Verpleegkunde |
+| Deltion | 2 | Pedagogisch Werk — beide crebo's {23285, 25696} (twee knoppen) |
+| Curio | 1 | bakker-cluster (crebo nog kiezen) |
+| Curio | 2 | kok-cluster (crebo nog kiezen) |
+| KWIC | 3 | {25122, 25779} (twee knoppen) |
+| Graafschap | 1 | ICT óf mediavormgeving (nog kiezen) |
 
 Observers (geen login): zes personen zonder opleiding (projectteam SamenWijzer + SURF). Hun namen
 staan uitsluitend in de externe, niet-getrackte mapping — bewust niet in de repo (zie anti-goals).
