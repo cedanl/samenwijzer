@@ -55,6 +55,19 @@ def _opleiding_label(
     return f"{naam} · {row['leerweg']} {row['cohort']} · {row['display_naam']}", oer_id
 
 
+def opleidingen_van_docent(
+    conn: sqlite3.Connection, mentor_id: int, scope_actief: bool = True
+) -> list[dict]:
+    """In-scope opleidingen (``{"oer_id", "label"}``) van een docent, gesorteerd op label."""
+    ids = db.get_oer_ids_by_mentor_id(conn, mentor_id)
+    in_scope = scope.zichtbare_oer_ids(conn, ids, actief=scope_actief)
+    opleidingen = [
+        {"oer_id": oer_id, "label": _opleiding_label(conn, oer_id, scope_actief)[0]}
+        for oer_id in in_scope
+    ]
+    return sorted(opleidingen, key=lambda o: o["label"])
+
+
 def _kerntaken(conn: sqlite3.Connection, student_id: int) -> list[dict]:
     """Kerntaken met per kerntaak de geneste werkprocessen (score + kleur).
 
