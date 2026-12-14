@@ -59,7 +59,7 @@ nav .wrap { display: flex; align-items: center; justify-content: space-between; 
 .nav-right a.mono:hover { color: var(--ink); }
 .nav-cta { background: var(--ink); color: var(--paper); padding: .55rem 1.1rem; border-radius: 999px; font-weight: 600; font-size: .92rem; transition: transform .25s var(--ease), background .25s; }
 .nav-cta:hover { transform: translateY(-2px); background: var(--vermilion); }
-@media (max-width: 720px) { nav:not(.appnav) .nav-right a.mono { display: none; } }
+@media (max-width: 720px) { nav:not(.appnav) .nav-right a.mono { display: none; } nav:not(.appnav) .nav-right a.mono.docent-nav { display: inline-flex; } }
 .rise { opacity: 0; transform: translateY(26px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
 .rise.in { opacity: 1; transform: none; }
 header.hero { padding: 150px 0 90px; position: relative; }

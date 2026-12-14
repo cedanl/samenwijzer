@@ -614,10 +614,10 @@ def login_post(
 
 
 @router.get("/uitloggen")
-def uitloggen(request: Request):
+def uitloggen(request: Request, reden: str = ""):
     get_sessie(request).uitloggen()
     bewaar_sessie(request)  # mutaterende GET → expliciet bewaren (middleware slaat GET over)
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse("/?reden=inactief" if reden == "inactief" else "/", status_code=303)
 
 
 def _eis(request: Request, rol: str):

@@ -322,6 +322,45 @@ def test_landing_toont_eerst_de_kiezer_en_dan_het_vraagveld(client):
     assert 'class="vraagveld locked"' in html
 
 
+def test_uitloggen_reden_naar_landing(client):
+    r = client.get("/uitloggen?reden=inactief", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/?reden=inactief"
+
+
+def test_uitloggen_zonder_reden_naar_landing(client):
+    r = client.get("/uitloggen", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/"
+
+
+def test_landing_toont_inactief_melding(client):
+    html = client.get("/?reden=inactief").text
+    assert "inactiviteit" in html.lower()
+
+
+def test_landing_zonder_reden_geen_inactief_melding(client):
+    assert "inactiviteit" not in client.get("/").text.lower()
+
+
+def test_index_docent_heeft_uitlog_en_wissel_knoppen(maak_client, seed):
+    mid = seed.mentor("knoppen-docent", instelling="kwic")
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": mid, "naam": "knoppen-docent"}
+    html = maak_client(sessie=s).get("/").text
+    for el_id in ("navWissel", "navUitloggen", "ovWissel", "ovUitloggen"):
+        assert f'id="{el_id}"' in html
+    assert 'href="/login"' not in html
+
+
+def test_index_publiek_zonder_uitlog_knoppen(client):
+    html = client.get("/").text
+    for el_id in ("navWissel", "navUitloggen", "ovWissel", "ovUitloggen"):
+        assert f'id="{el_id}"' not in html
+
+
 def test_index_heeft_inlog_link(client):
     html = client.get("/").text
     assert 'href="/login"' in html
