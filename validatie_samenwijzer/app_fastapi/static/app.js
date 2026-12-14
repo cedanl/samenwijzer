@@ -268,7 +268,7 @@ ovPdfBtn.addEventListener("click", () => {
 });
 
 // Niet-destructief sluiten: verbergt de overlay, behoudt gesprek/gekozen studiegids
-// (in tegenstelling tot ovReset hierboven, die /api/reset aanroept en alles wist).
+// (in tegenstelling tot ovReset hieronder, dat /api/reset aanroept en het gesprek wist).
 ovClose.addEventListener("click", () => {
   overlay.classList.remove("open"); document.body.style.overflow = "";
 });
