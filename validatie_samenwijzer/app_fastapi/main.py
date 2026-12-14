@@ -25,7 +25,7 @@ from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, Form, Request
+from fastapi import APIRouter, FastAPI, Form, Request, Response
 from fastapi.responses import (
     FileResponse,
     JSONResponse,
@@ -40,7 +40,7 @@ from app_fastapi import data
 from app_fastapi.auth import auth_mentor, auth_student
 from app_fastapi.context import ChatContext, laad_context
 from app_fastapi.deps import AppDeps, deps_van
-from app_fastapi.sessie import bewaar_sessie, get_sessie
+from app_fastapi.sessie import bewaar_sessie, bewaar_sessie_als_actueel, get_sessie
 from validatie_samenwijzer import db, instellingen, scope
 from validatie_samenwijzer.bron_catalogus import resolve_oer_pad
 from validatie_samenwijzer.chat import (
@@ -400,6 +400,7 @@ async def api_chat(request: Request):
         return JSONResponse({"error": "ongeldige json"}, status_code=400)
     vraag = body.get("vraag", "").strip()
     s = get_sessie(request)
+    epoch_start = s.epoch  # wijzigt de opgeslagen epoch tijdens de stream → late save overslaan
     berichten = s.gesprek.berichten_voor_model(vraag)
     beurt = s.gesprek.begin_beurt(vraag)
     systeem = s.oer_systeem
@@ -412,7 +413,7 @@ async def api_chat(request: Request):
     def _leg_afgebroken_vast() -> None:
         """Bewaar vraag + gedeeltelijk antwoord als afgebroken beurt (eenmalig, thread-veilig)."""
         if beurt.breek_af():
-            bewaar_sessie(request)
+            bewaar_sessie_als_actueel(request, epoch_start)
 
     def stream():
         t_start = time.perf_counter()
@@ -466,7 +467,7 @@ async def api_chat(request: Request):
             )
             if not beurt.rond_af([asdict(b) for b in bronnen]):
                 return  # tijdens het wachten al als afgebroken vastgelegd (heartbeat-timeout)
-            bewaar_sessie(request)
+            bewaar_sessie_als_actueel(request, epoch_start)
             log.info(
                 "chat-beurt klaar: modus=%s domeinen=%d ttft_s=%s totaal_s=%.2f "
                 "tekens=%d bronnen=%d",
@@ -544,13 +545,24 @@ def api_oer_bestand(request: Request, oer_id: int, download: int = 0):
 
 
 @router.post("/api/reset")
-def api_reset(request: Request):
+async def api_reset(request: Request):
+    """Wis het gesprek. Publiek: alles. Ingelogd: alleen het gesprek (OER-context blijft),
+    tenzij de body ``{"alles": true}`` meegeeft ("Wissel opleiding": OER + gesprek, rol blijft)."""
+    body = await _json_body(request) or {}
+    alles = body.get("alles") is True
     s = get_sessie(request)
-    if s.rol:  # ingelogd: OER-context blijft, alleen het gesprek wist
+    if s.rol and not alles:
         s.nieuw_gesprek()
     else:
         s.reset()
     return JSONResponse({"ok": True})
+
+
+@router.post("/api/ping")
+def api_ping() -> Response:
+    """Keepalive bij gebruikersactiviteit: de middleware bewaart de sessie (niet-GET), wat
+    ``laatst_gebruikt`` ververst. Achter de toegangspoort (/api/* → 401 zonder toegang)."""
+    return Response(status_code=204)
 
 
 @router.get("/api/geschiedenis")
@@ -607,10 +619,10 @@ def login_post(
 
 
 @router.get("/uitloggen")
-def uitloggen(request: Request):
+def uitloggen(request: Request, reden: str = ""):
     get_sessie(request).uitloggen()
     bewaar_sessie(request)  # mutaterende GET → expliciet bewaren (middleware slaat GET over)
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse("/?reden=inactief" if reden == "inactief" else "/", status_code=303)
 
 
 def _eis(request: Request, rol: str):
@@ -798,6 +810,7 @@ def maak_app(deps: AppDeps) -> FastAPI:
         secret_key=deps.session_secret,
         https_only=deps.cookie_https_only,
         same_site="lax",
+        max_age=None,  # sessie-cookie: de browser gooit hem weg bij sluiten (geen Max-Age)
     )
     app.mount("/static", StaticFiles(directory=_HIER / "static"), name="static")
     app.include_router(router)

@@ -11,14 +11,10 @@
   <form class="loginbox" method="post" action="/login">
     <div class="brand"><span class="glyph">§</span>De digitale gids</div>
     <h1 class="serif">Welkom terug</h1>
-    <p class="sub">Log in om je studiegids, voortgang en vragen op één plek te zien.</p>
+    <p class="sub">Log in als docent of LLB om de studiegids en je vragen op één plek te zien.</p>
     {% if fout %}<div class="loginfout">Onjuiste inloggegevens. Probeer het opnieuw.</div>{% endif %}
-    <div class="rolradio">
-      <label><input type="radio" name="rol" value="student" checked> Student</label>
-      <label><input type="radio" name="rol" value="mentor"> Mentor</label>
-      <label><input type="radio" name="rol" value="docent"> Docent / LLB</label>
-    </div>
-    <input name="identifier" placeholder="Studentnummer of mentornaam" autocomplete="username" required />
+    <input type="hidden" name="rol" value="docent">
+    <input name="identifier" placeholder="Inlognaam" autocomplete="username" required />
     <input name="wachtwoord" type="password" placeholder="Wachtwoord" autocomplete="current-password" required />
     <button type="submit" class="iconbtn wide">Inloggen</button>
     <a href="/" class="terug">← Verder zonder inloggen (openbare vraagpagina)</a>

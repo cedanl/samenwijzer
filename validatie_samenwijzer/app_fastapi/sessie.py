@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import sqlite3
 import time
 import uuid
@@ -27,6 +28,8 @@ from validatie_samenwijzer.gesprek import MAX_GESCHIEDENIS, Gesprek  # noqa: F40
 
 if TYPE_CHECKING:
     from app_fastapi.context import ChatContext
+
+log = logging.getLogger("oer_poc")  # zelfde logger als main.py (chat-beurt-regels)
 
 
 @dataclass
@@ -47,6 +50,10 @@ class Sessie:
     # Ingelogde gebruiker (None = publiek)
     rol: str | None = None  # "student" | "mentor" | "docent"
     gebruiker: dict | None = None  # {id, naam, studentnummer?}
+    # Telt de ingrepen die een lopende chat-beurt ongeldig maken (opleiding kiezen, reset,
+    # nieuw gesprek, uitloggen). `/api/chat` slaat zijn stale kopie niet op als de epoch
+    # intussen veranderde.
+    epoch: int = 0
 
     def laad_context(self, ctx: ChatContext) -> None:
         """Neem een geladen :class:`ChatContext` over — de enige plek die deze velden zet.
@@ -62,10 +69,12 @@ class Sessie:
         self.oer_ids = list(ctx.oer_ids)
         self.bron_register = [dict(b) for b in ctx.bron_register]
         self.wachtende_vraag = None
+        self.epoch += 1
 
     def nieuw_gesprek(self) -> None:
         """Wis alleen het gesprek (OER-context blijft — ingelogde pagina's)."""
         self.gesprek.reset()
+        self.epoch += 1
 
     def reset(self) -> None:
         """Wis alle chat-/OER-state (publiek 'nieuw gesprek' of na uitloggen)."""
@@ -78,6 +87,7 @@ class Sessie:
         self.domeinen = []
         self.bron_register = []
         self.wachtende_vraag = None
+        self.epoch += 1
 
     def uitloggen(self) -> None:
         """Wis alles inclusief login."""
@@ -106,11 +116,16 @@ class Sessie:
 
 
 # ── SQLite-backed store (productie: 1 machine, overleeft app-restarts + TTL) ──────
-_TTL_SECONDEN = 6 * 3600  # inactieve sessies vervallen na 6 uur
+_TTL_SECONDEN = 15 * 60  # idle-TTL voor een ingelogde sessie (rol gezet): gedeelde werkplek
+_TTL_PUBLIEK = 6 * 3600  # idle-TTL voor een publieke / toegang-only sessie (geen rol)
 
 
 class SessieStore:
     """SQLite-store voor sessies (write-through, TTL-opruiming bij elke ``bewaar``).
+
+    De idle-TTL is rol-afhankelijk: ``ttl_seconden`` (15 min) voor een ingelogde sessie,
+    ``ttl_publiek`` (6 u) voor een publieke sessie zonder rol — zo blijft de publieke
+    kiezer-flow ongemoeid terwijl een docent op een gedeelde werkplek snel uitvalt.
 
     Eén instantie per app (``AppDeps.sessie_store``). De verbinding opent lazy bij het eerste
     gebruik en wordt gedeeld over threads (``check_same_thread=False``) — één machine, één
@@ -122,10 +137,12 @@ class SessieStore:
         pad: str | Path,
         *,
         ttl_seconden: float = _TTL_SECONDEN,
+        ttl_publiek: float = _TTL_PUBLIEK,
         klok: Callable[[], float] = time.time,
     ) -> None:
         self.pad = str(pad)
         self.ttl_seconden = ttl_seconden
+        self.ttl_publiek = ttl_publiek
         self._klok = klok
         self._conn: sqlite3.Connection | None = None
 
@@ -151,8 +168,10 @@ class SessieStore:
         self._conn = None
 
     def _verwijder_verouderd(self, nu: float) -> None:
+        # Langste grens (publiek): nooit een publieke rij te vroeg wissen. Ingelogde rijen
+        # ouder dan ``ttl_seconden`` worden autoritatief door ``laad`` verwijderd bij toegang.
         self._store().execute(
-            "DELETE FROM sessies WHERE laatst_gebruikt < ?", (nu - self.ttl_seconden,)
+            "DELETE FROM sessies WHERE laatst_gebruikt < ?", (nu - self.ttl_publiek,)
         )
         self._store().commit()
 
@@ -174,14 +193,29 @@ class SessieStore:
         Onbekende velden (oude rij ná het verwijderen van een ``Sessie``-veld, bv.
         ``kandidaten``) worden genegeerd, ontbrekende velden krijgen hun default. Een
         onleesbare rij laat de sessie netjes vervallen i.p.v. een harde 500 te geven.
+
+        Een sessie die langer dan haar idle-TTL ongebruikt is (``ttl_seconden`` ingelogd,
+        ``ttl_publiek`` zonder rol), geldt als verlopen: de rij wordt verwijderd en er komt
+        ``None`` terug. Zo kan een verlopen sid niet herleven (de TTL-opruiming in ``bewaar``
+        komt te laat: die draait pas ná de handler).
         """
-        row = self._store().execute("SELECT data FROM sessies WHERE sid = ?", (sid,)).fetchone()
+        row = (
+            self._store()
+            .execute("SELECT data, laatst_gebruikt FROM sessies WHERE sid = ?", (sid,))
+            .fetchone()
+        )
         if row is None:
             return None
         try:
-            return Sessie.uit_dict(json.loads(row[0]))
+            sessie = Sessie.uit_dict(json.loads(row[0]))
         except (TypeError, ValueError, AttributeError):
             return None
+        ttl = self.ttl_seconden if sessie.rol else self.ttl_publiek
+        if self._klok() - row[1] > ttl:
+            self._store().execute("DELETE FROM sessies WHERE sid = ?", (sid,))
+            self._store().commit()
+            return None
+        return sessie
 
 
 def _store_van(request) -> SessieStore:
@@ -214,3 +248,24 @@ def bewaar_sessie(request) -> None:
     sid = getattr(request.state, "sid", None)
     if sessie is not None and sid:
         _store_van(request).bewaar(sid, sessie)
+
+
+def bewaar_sessie_als_actueel(request, epoch_start: int) -> bool:
+    """Persisteer de gecachete sessie alleen als de opgeslagen sessie niet intussen is gewijzigd.
+
+    Voor ``/api/chat``: de sessie wordt aan het begin van de request geladen en pas na de
+    (lange) stream teruggeschreven. Is de opgeslagen ``epoch`` sindsdien veranderd (opleiding
+    gewisseld, nieuw gesprek, uitgelogd) of de sessie verdwenen (verlopen), dan zou die late
+    save de gelijktijdige wijziging terugdraaien: sla dan niet op. Geeft aan of er is bewaard.
+    """
+    sid = getattr(request.state, "sid", None)
+    huidig = _store_van(request).laad(sid) if sid else None
+    if huidig is None or huidig.epoch != epoch_start:
+        log.info(
+            "chat-save overgeslagen: sessie intussen gewijzigd of verlopen (epoch %s -> %s)",
+            epoch_start,
+            None if huidig is None else huidig.epoch,
+        )
+        return False
+    bewaar_sessie(request)
+    return True
