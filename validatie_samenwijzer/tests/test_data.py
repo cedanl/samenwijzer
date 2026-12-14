@@ -2,6 +2,7 @@
 
 import validatie_samenwijzer.db as db
 from app_fastapi import data
+from validatie_samenwijzer.opleiding import nette_opleiding_naam
 
 
 def test_opleidingen_van_docent_alleen_in_scope(conn, seed):
@@ -30,7 +31,8 @@ def test_opleidingen_van_docent_alleen_in_scope(conn, seed):
     assert len(resultaat) == 1
     assert resultaat[0]["oer_id"] == in_scope
     label = resultaat[0]["label"]
-    assert "Verzorgende" in label
+    # Autoritatieve naam (zoals de publieke kiezer), niet de ruwe/geschoonde opleidingsstring.
+    assert label.startswith(nette_opleiding_naam("25122", "Verzorgende IG"))
     assert "BOL 2025" in label
     assert "Koning Willem I College" in label
 

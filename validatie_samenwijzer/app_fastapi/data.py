@@ -61,10 +61,15 @@ def opleidingen_van_docent(
     """In-scope opleidingen (``{"oer_id", "label"}``) van een docent, gesorteerd op label."""
     ids = db.get_oer_ids_by_mentor_id(conn, mentor_id)
     in_scope = scope.zichtbare_oer_ids(conn, ids, actief=scope_actief)
-    opleidingen = [
-        {"oer_id": oer_id, "label": _opleiding_label(conn, oer_id, scope_actief)[0]}
-        for oer_id in in_scope
-    ]
+    opleidingen: list[dict] = []
+    for oer_id in in_scope:
+        row = db.get_oer_met_instelling(conn, oer_id)
+        if row is None:
+            continue
+        # Zelfde naamgeving als de publieke kiezer (opleidingen_boom): nette_opleiding_naam.
+        naam = nette_opleiding_naam(row["crebo"], row["opleiding"])
+        label = f"{naam} · {row['leerweg']} {row['cohort']} · {row['display_naam']}"
+        opleidingen.append({"oer_id": oer_id, "label": label})
     return sorted(opleidingen, key=lambda o: o["label"])
 
 
