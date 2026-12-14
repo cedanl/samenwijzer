@@ -326,5 +326,22 @@ if (oplCascadeEl && vraagveld) {
   });
   vraagChips.forEach((c) => c.addEventListener("click", () => stelVraag(c.textContent.trim())));
 
-  laadOplBoom().then((boom) => { kiezer = bouwCascade(oplCascadeEl, boom, null, { onChange: werkVraagveldBij }); });
+  const G = window.__GIDS__ || {};
+  if (G.rol === "docent") {
+    const opties = G.opties || [];
+    const kies = (id) => werkVraagveldBij({ ids: [Number(id)], aantal: 1, stappen: 4, klaar: true });
+    if (opties.length === 1) {
+      kies(opties[0].oer_id);
+    } else if (opties.length >= 2) {
+      const knoppen = document.querySelectorAll("#docentOpties [data-oer-id]");
+      knoppen.forEach((b) => b.addEventListener("click", () => {
+        knoppen.forEach((x) => x.classList.remove("gekozen"));
+        b.classList.add("gekozen");
+        kies(b.dataset.oerId);
+      }));
+    }
+    // 0 opties: vraagveld blijft locked; de template toont een melding.
+  } else {
+    laadOplBoom().then((boom) => { kiezer = bouwCascade(oplCascadeEl, boom, null, { onChange: werkVraagveldBij }); });
+  }
 }

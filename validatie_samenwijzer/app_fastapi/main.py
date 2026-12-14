@@ -276,7 +276,14 @@ async def _json_body(request: Request) -> dict | None:
 
 @router.get("/")
 def index(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    s = get_sessie(request)
+    rol = s.rol if s.rol == "docent" else None
+    opties: list[dict] = []
+    if rol == "docent":
+        deps = deps_van(request)
+        with deps.verbinding() as conn:
+            opties = data.opleidingen_van_docent(conn, s.gebruiker["id"], deps.scope_actief)
+    return templates.TemplateResponse(request, "index.html", {"rol": rol, "opties": opties})
 
 
 @router.get("/api/opleidingen")

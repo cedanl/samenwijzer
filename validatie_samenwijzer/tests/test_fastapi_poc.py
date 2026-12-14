@@ -845,3 +845,19 @@ def test_chat_js_bevat_status_en_bron_teksten():
         assert f'"{t}"' in js
     assert 'startsWith("<!--")' in js  # vangnet in renderMarkdown: elke HTML-commentaarregel
     assert "/api/oer/${b.oer_id}/bestand" in js  # studiegids-chip linkt naar de bestaande route
+
+
+def test_index_docent_toont_opleidingen(maak_client, conn, seed):
+    oer = seed.oer(instelling="kwic", display="Koning Willem I College", crebo="25122")
+    mid = seed.mentor("kwic-1", instelling="kwic")
+    db.koppel_mentor_oer(conn, mid, oer)
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": mid, "naam": "kwic-1"}
+    html = maak_client(sessie=s).get("/").text
+    assert f'data-oer-id="{oer}"' in html
+
+
+def test_index_publiek_houdt_cascade(client):
+    assert 'id="oplCascade"' in client.get("/").text

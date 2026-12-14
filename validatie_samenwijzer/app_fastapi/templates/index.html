@@ -38,10 +38,20 @@
       <div class="rise" style="transition-delay:.24s" id="start">
         <section class="kiezer" id="kiezer" aria-labelledby="kiezerTitel">
           <div class="kiezer-kop">
-            <h2 id="kiezerTitel">Welke studiegids is <span class="it">van jou?</span></h2>
-            <span class="mono">Tot 3 gidsen vergelijken</span>
+            <h2 id="kiezerTitel">{% if rol == "docent" %}Jouw <span class="it">opleiding{{ "en" if opties|length != 1 else "" }}</span>{% else %}Welke studiegids is <span class="it">van jou?</span>{% endif %}</h2>
+            {% if rol != "docent" %}<span class="mono">Tot 3 gidsen vergelijken</span>{% endif %}
           </div>
-          <div id="oplCascade" class="cascade-host"></div>
+          {% if rol == "docent" %}
+          <div id="docentOpties" class="cascade-host">
+            {% for o in opties %}
+            <button type="button" class="chip opl-knop" data-oer-id="{{ o.oer_id }}">{{ o.label }}</button>
+            {% endfor %}
+            {% if not opties %}
+            <p class="mono geen-opties">Er zijn nog geen opleidingen aan je account gekoppeld. Neem contact op met de beheerder.</p>
+            {% endif %}
+          </div>
+          {% endif %}
+          <div id="oplCascade" class="cascade-host"{% if rol == "docent" %} hidden{% endif %}></div>
         </section>
         <section class="vraagveld locked" id="vraagveld" aria-labelledby="vraagTitel">
           <div class="vraagveld-kop">
@@ -180,6 +190,7 @@
   </div>
 </div>
 
+<script>window.__GIDS__ = {{ {"rol": rol or "", "opties": opties or []} | tojson }};</script>
 <script src="{{ static_url('chat.js') }}"></script>
 <script src="{{ static_url('app.js') }}"></script>
 </body>
