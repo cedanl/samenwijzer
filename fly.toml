@@ -5,10 +5,22 @@
 # subproject leeft → build-context = root. Deploy vanuit de repo-root:
 #   flyctl deploy -a digitale-gids --remote-only
 app = "digitale-gids"
-primary_region = "ams"
+primary_region = "fra"
 
 [build]
   dockerfile = "Dockerfile.fastapi"
+
+# Persistente opslag voor de muteerbare SQLite-DB's (validatie.db = accounts/OER-metadata,
+# sessies.db = sessie-store). Het volume overleeft deploys; alleen de code + het OER-corpus
+# zitten in het (ephemere) image. Eén machine ⇔ één volume (niet uitschalen/clonen: een tweede
+# machine krijgt een LEEG volume). Volume eenmalig vullen via `fly ssh sftp put ... /data/...`.
+[mounts]
+  source = "samenwijzer_data"
+  destination = "/data"
+
+[env]
+  DB_PATH = "/data/validatie.db"
+  SESSIE_DB_PATH = "/data/sessies.db"
 
 # SQLite-sessiestore (FastAPI) vereist één machine: draai `flyctl scale count 1 -a digitale-gids`
 # vóór/na de cutover-deploy en houd min_machines_running = 1. Zie de FastAPI-migratie-spec.
