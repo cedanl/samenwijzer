@@ -725,6 +725,31 @@ def test_login_fout_wachtwoord_redirect(client, student_met_mentor):
     assert r.headers["location"] == "/login?fout=1"
 
 
+def test_login_docent_redirect_naar_home(client, conn, seed):
+    oer = seed.oer(instelling="graafschap", display="Graafschap College", crebo="27016")
+    mid = seed.mentor("graafschap-ict-media", instelling="graafschap")
+    db.koppel_mentor_oer(conn, mid, oer)
+    r = client.post(
+        "/login",
+        data={"rol": "docent", "identifier": "graafschap-ict-media", "wachtwoord": "Welkom123"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+def test_login_mentor_pad_ongewijzigd(client, conn, seed):
+    # regressie: rol=mentor blijft → /mentor
+    oer = seed.oer()
+    mid = seed.mentor("Mentor Een")
+    db.koppel_mentor_oer(conn, mid, oer)
+    r = client.post(
+        "/login",
+        data={"rol": "mentor", "identifier": "Mentor Een", "wachtwoord": "Welkom123"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/mentor"
+
+
 def test_mentor_idor_guard(client, student_met_mentor):
     _, eigen_sid, mnaam, _, vreemd = student_met_mentor
     c = client

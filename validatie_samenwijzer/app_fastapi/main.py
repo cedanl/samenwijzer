@@ -588,6 +588,14 @@ def login_post(
             s.rol = "mentor"
             s.gebruiker = {"id": mentor["id"], "naam": mentor["naam"]}
             return RedirectResponse("/mentor", status_code=303)
+    elif rol == "docent":
+        with deps_van(request).verbinding() as conn:
+            mentor = auth_mentor(conn, identifier, wachtwoord)
+        if mentor:
+            s.uitloggen()
+            s.rol = "docent"
+            s.gebruiker = {"id": mentor["id"], "naam": mentor["naam"]}
+            return RedirectResponse("/", status_code=303)
     return RedirectResponse("/login?fout=1", status_code=303)
 
 
