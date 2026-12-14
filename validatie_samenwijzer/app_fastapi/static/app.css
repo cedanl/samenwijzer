@@ -367,6 +367,9 @@ body.app { padding-top: 60px; }
 .kiezer-kop h2 .it { color: var(--vermilion); }
 .kiezer-kop .mono { color: var(--ink-faint); font-size: .66rem; }
 .cascade-host { margin: 0; }
+#docentOpties { display: flex; flex-wrap: wrap; gap: 8px; }
+.opl-knop.gekozen { border-color: var(--vermilion); color: var(--ink); }
+.geen-opties { color: var(--ink-faint); font-size: .8rem; }
 .kz-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 12px; }
 .kz-prog i { height: 4px; border-radius: 4px; background: var(--paper-deep); transition: background .3s; }
 .kz-prog i.on { background: var(--vermilion); }

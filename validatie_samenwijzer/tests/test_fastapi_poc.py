@@ -310,6 +310,11 @@ def test_landing_toont_eerst_de_kiezer_en_dan_het_vraagveld(client):
     assert 'class="vraagveld locked"' in html
 
 
+def test_index_heeft_inlog_link(client):
+    html = client.get("/").text
+    assert 'href="/login"' in html
+
+
 def test_static_assets_hebben_cache_bust_versie(client):
     """Cache-busting: terugkerende bezoekers moeten een gewijzigde app.js/app.css oppikken
     zonder hard-refresh — static_url() hangt ?v=<mtime> aan elk static-asset-path."""
@@ -720,6 +725,31 @@ def test_login_fout_wachtwoord_redirect(client, student_met_mentor):
     assert r.headers["location"] == "/login?fout=1"
 
 
+def test_login_docent_redirect_naar_home(client, conn, seed):
+    oer = seed.oer(instelling="graafschap", display="Graafschap College", crebo="27016")
+    mid = seed.mentor("graafschap-ict-media", instelling="graafschap")
+    db.koppel_mentor_oer(conn, mid, oer)
+    r = client.post(
+        "/login",
+        data={"rol": "docent", "identifier": "graafschap-ict-media", "wachtwoord": "Welkom123"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+def test_login_mentor_pad_ongewijzigd(client, conn, seed):
+    # regressie: rol=mentor blijft → /mentor
+    oer = seed.oer()
+    mid = seed.mentor("Mentor Een")
+    db.koppel_mentor_oer(conn, mid, oer)
+    r = client.post(
+        "/login",
+        data={"rol": "mentor", "identifier": "Mentor Een", "wachtwoord": "Welkom123"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/mentor"
+
+
 def test_mentor_idor_guard(client, student_met_mentor):
     _, eigen_sid, mnaam, _, vreemd = student_met_mentor
     c = client
@@ -815,3 +845,31 @@ def test_chat_js_bevat_status_en_bron_teksten():
         assert f'"{t}"' in js
     assert 'startsWith("<!--")' in js  # vangnet in renderMarkdown: elke HTML-commentaarregel
     assert "/api/oer/${b.oer_id}/bestand" in js  # studiegids-chip linkt naar de bestaande route
+
+
+def test_index_docent_toont_opleidingen(maak_client, conn, seed):
+    oer = seed.oer(instelling="kwic", display="Koning Willem I College", crebo="25122")
+    mid = seed.mentor("kwic-1", instelling="kwic")
+    db.koppel_mentor_oer(conn, mid, oer)
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": mid, "naam": "kwic-1"}
+    html = maak_client(sessie=s).get("/").text
+    assert f'data-oer-id="{oer}"' in html
+
+
+def test_index_publiek_houdt_cascade(client):
+    assert 'id="oplCascade"' in client.get("/").text
+
+
+def test_index_docent_zonder_opleidingen_toont_melding(maak_client, seed):
+    mid = seed.mentor("leeg-docent", instelling="kwic")  # mentor, geen gekoppelde OER
+    s = Sessie()
+    s.toegang = True
+    s.rol = "docent"
+    s.gebruiker = {"id": mid, "naam": "leeg-docent"}
+    html = maak_client(sessie=s).get("/").text
+    assert "Er zijn nog geen opleidingen aan je account gekoppeld" in html
+    assert 'class="mono geen-opties"' in html
+    assert "data-oer-id" not in html  # geen opleiding-knoppen
