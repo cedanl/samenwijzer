@@ -20,18 +20,28 @@ def test_crebo_collisie_per_instelling():
     assert ids == [2]
 
 
-def test_alleen_nieuwste_cohort():
+def test_alle_cohorten_zichtbaar():
+    # Correctie 2026-12-15: álle cohorten van een in-scope opleiding blijven zichtbaar
+    # (geen "nieuwste wint"-reductie meer). Zie memory altijd-nieuwste-is-fout-dit-project.
     rijen = [_rij("curio", "25614", "2024", 1), _rij("curio", "25614", "2025", 2)]
-    ids = [r["id"] for r in scope.filter_zichtbare_rijen(rijen)]
-    assert ids == [2]
+    ids = sorted(r["id"] for r in scope.filter_zichtbare_rijen(rijen))
+    assert ids == [1, 2]
 
 
-def test_nieuwste_cohort_behoudt_beide_leerwegen():
+def test_alle_cohorten_en_leerwegen_zichtbaar():
     rijen = [
         _rij("graafschap", "27016", "2026", 1),
         _rij("graafschap", "27016", "2026", 2),
         _rij("graafschap", "27016", "2025", 3),
     ]
+    ids = sorted(r["id"] for r in scope.filter_zichtbare_rijen(rijen))
+    assert ids == [1, 2, 3]
+
+
+def test_in_scope_rij_zonder_cohort_blijft_zichtbaar():
+    # "Alle documenten" betekent: een in-scope (instelling, crebo) valt niet weg
+    # alleen omdat het cohortveld leeg is.
+    rijen = [_rij("curio", "25614", "", 1), _rij("curio", "25614", None, 2)]
     ids = sorted(r["id"] for r in scope.filter_zichtbare_rijen(rijen))
     assert ids == [1, 2]
 
