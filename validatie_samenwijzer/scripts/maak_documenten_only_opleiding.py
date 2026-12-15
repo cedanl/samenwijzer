@@ -109,8 +109,7 @@ def maak(conn: sqlite3.Connection, o: DocOnly, *, dry_run: bool = False) -> dict
         if al is not None:
             continue
         bron = conn.execute(
-            "SELECT soort,titel,bereik,leerweg,cohort,zichtbaarheid,gevoeligheid "
-            "FROM documenten WHERE instelling_id=? AND crebo=? AND bestandspad=?",
+            "SELECT * FROM documenten WHERE instelling_id=? AND crebo=? AND bestandspad=?",
             (inst_id, o.bron_crebo, pad),
         ).fetchone()
         if bron is None:
@@ -119,18 +118,18 @@ def maak(conn: sqlite3.Connection, o: DocOnly, *, dry_run: bool = False) -> dict
         log.info("Koppel '%s' aan %s%s", bron["titel"], o.crebo, " [dry-run]" if dry_run else "")
         telling["docs_gekoppeld"] += 1
         if not dry_run:
-            db.voeg_document_toe(
-                conn,
-                inst_id,
-                bron["soort"],
-                bron["titel"],
-                pad,
-                bereik=bron["bereik"],
-                crebo=o.crebo,
-                leerweg=bron["leerweg"],
-                cohort=bron["cohort"],
-                zichtbaarheid=bron["zichtbaarheid"],
-                gevoeligheid=bron["gevoeligheid"],
+            # Volledige-rij-kopie: neemt geindexeerd/gereviewd/content_hash van de (al gereviewde)
+            # bronrij over, zodat get_documenten_voor_context de kopie ook serveert. Alleen crebo
+            # (nieuwe opleiding), leerweg ('' = elke leerweg) en cohort worden overschreven.
+            waarden = {k: bron[k] for k in bron.keys() if k != "id"}
+            waarden["crebo"] = o.crebo
+            waarden["leerweg"] = ""
+            waarden["cohort"] = o.cohort
+            kolommen = list(waarden)
+            conn.execute(
+                f"INSERT INTO documenten ({','.join(kolommen)}) "
+                f"VALUES ({','.join('?' for _ in kolommen)})",
+                [waarden[k] for k in kolommen],
             )
 
     if not dry_run:
