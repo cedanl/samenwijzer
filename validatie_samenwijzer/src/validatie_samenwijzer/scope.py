@@ -1,11 +1,13 @@
-"""Tijdelijke scope-afbakening van De Digitale Gids voor de tussenrapportage (fase 1).
+"""Scope-afbakening van De Digitale Gids: tonen wat de instellingen aanleverden.
 
-De Gids toont in deze fase uitsluitend de door de deelnemende instellingen geselecteerde en
-aangeleverde opleidingen (allowlist hieronder), en per opleiding alléén het nieuwste cohort
-("nieuwe lichting wint, oude valt"). Dit filtert in code; ``validatie.db`` blijft ongemoeid.
+De Gids toont uitsluitend de door de deelnemende instellingen aangeleverde opleidingen
+(allowlist hieronder). Per opleiding blijven **álle cohorten** zichtbaar: in dit project tellen
+alle geleverde cohorten en documenten mee (correctie 2026-12-15 — de eerdere "nieuwste cohort
+wint"-regel was een foute aanname, overgenomen uit project SkillsRadar). Dit filtert in code;
+``validatie.db`` blijft ongemoeid.
 
 Omkeerbaar via ``AppDeps.scope_actief`` (env ``SCOPE_ACTIEF``): staat die uit, dan laat het
-filter alles door en gedraagt de Gids zich als vanouds. Zie
+filter alles door (ook landelijke catalogus-ruis die niet geleverd is). Zie
 ``docs/plans/2026-12-10-digitale-gids-scope-allowlist-design.md``.
 
 De sleutel is ``(instelling-key, crebo)`` — crebo's als 27015/27016 zijn in-scope voor de ene
@@ -58,46 +60,26 @@ def _in_allowlist(naam: Any, crebo: Any) -> bool:
 
 
 def filter_zichtbare_rijen(rijen: Iterable[Any], actief: bool = True) -> list:
-    """Behoud de in-scope OER-rijen: ``(naam, crebo)`` in de allowlist én nieuwste cohort.
+    """Behoud de in-scope OER-rijen: ``(naam, crebo)`` in de allowlist.
 
     ``rijen`` zijn subscriptable (``sqlite3.Row`` of dict) met minstens ``naam``, ``crebo``,
-    ``cohort``.
-    De nieuwste cohort wordt per ``(naam, crebo)`` bepaald over de meegegeven rijen (cohort is
-    een 4-cijferig jaar; lexicale max = nieuwste), zodat alle leerwegen van dat cohort blijven.
-    ``actief=False`` → geef alle rijen ongewijzigd terug. Volgorde blijft behouden.
+    ``cohort``. Álle cohorten (en alle leerwegen) van een in-scope opleiding blijven zichtbaar;
+    een leeg of ontbrekend cohortveld doet een verder in-scope rij niet wegvallen. ``actief=False``
+    → geef alle rijen ongewijzigd terug. Volgorde blijft behouden.
     """
     rijen = list(rijen)
     if not actief:
         return rijen
-
-    nieuwste: dict[tuple[str, str], str] = {}
-    for r in rijen:
-        if not _in_allowlist(r["naam"], r["crebo"]):
-            continue
-        sleutel = (str(r["naam"]), str(r["crebo"]))
-        cohort = str(r["cohort"]) if r["cohort"] is not None else ""
-        if cohort > nieuwste.get(sleutel, ""):
-            nieuwste[sleutel] = cohort
-
-    zichtbaar = []
-    for r in rijen:
-        if not _in_allowlist(r["naam"], r["crebo"]):
-            continue
-        sleutel = (str(r["naam"]), str(r["crebo"]))
-        cohort = str(r["cohort"]) if r["cohort"] is not None else ""
-        if cohort and cohort == nieuwste.get(sleutel):
-            zichtbaar.append(r)
-    return zichtbaar
+    return [r for r in rijen if _in_allowlist(r["naam"], r["crebo"])]
 
 
 def zichtbare_oer_ids(
     conn: sqlite3.Connection, oer_ids: list[int], actief: bool = True
 ) -> list[int]:
-    """Filter ``oer_ids`` op de zichtbare OER's (allowlist + nieuwste cohort), volgorde behouden.
+    """Filter ``oer_ids`` op de zichtbare OER's (allowlist), volgorde behouden.
 
-    Bepaalt de zichtbare id's over de volledige OER-set (zodat de nieuwste-cohort-regel klopt) en
-    geeft de doorsnede met ``oer_ids`` terug. ``actief=False`` → geef ``oer_ids`` ongewijzigd terug.
-    Onbekende id's vallen weg.
+    Bepaalt de zichtbare id's over de volledige OER-set en geeft de doorsnede met ``oer_ids`` terug.
+    ``actief=False`` → geef ``oer_ids`` ongewijzigd terug. Onbekende id's vallen weg.
     """
     if not actief or not oer_ids:
         return list(oer_ids)

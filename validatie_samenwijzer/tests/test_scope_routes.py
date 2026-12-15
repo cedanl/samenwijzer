@@ -16,7 +16,8 @@ def test_opleidingen_boom_verbergt_out_of_scope(maak_client, conn, seed):
     assert "Talland" not in instellingen
 
 
-def test_opleidingen_boom_alleen_nieuwste_cohort(maak_client, conn, seed):
+def test_opleidingen_boom_toont_alle_cohorten(maak_client, conn, seed):
+    # Correctie 2026-12-15: de boom toont álle cohorten van een in-scope opleiding.
     seed.oer(crebo="25614", cohort="2024", instelling="curio", display="Curio")
     seed.oer(crebo="25614", cohort="2025", instelling="curio", display="Curio")
     client = maak_client(scope_actief=True)
@@ -25,7 +26,7 @@ def test_opleidingen_boom_alleen_nieuwste_cohort(maak_client, conn, seed):
         for lw in blok["leerwegen"]:
             for opl in lw["opleidingen"]:
                 cohorten.update(c["cohort"] for c in opl["cohorten"])
-    assert cohorten == {"2025"}
+    assert cohorten == {"2024", "2025"}
 
 
 def test_opleidingen_boom_scope_uit_toont_alles(maak_client, conn, seed):
