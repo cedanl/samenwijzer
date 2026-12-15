@@ -107,13 +107,15 @@ Resultaat (geverifieerd op prod, DB op `/data`-volume, back-up `/data/validatie.
 - Bijvangst-fix: `seed_docent_testaccounts` koppelde "nieuwste cohort" terwijl `scope` sinds #325
   álle cohorten teruggeeft (stale docstring + test, geen CI-gate). Rechtgezet naar **alle cohorten**.
 
-**PW = uitgesteld (bevinding, wijzigt het ontwerp).** De PW "opleiding-vernoemde" PDF's bleken bij
-OCR **landelijke kwalificatiedossiers** te zijn ("Overzicht van het kwalificatiedossier",
-"Penvoerder Sectorkamer…"), **geen** Deltion-studiegidsen. PW heeft dus **geen geleverde studiegids/
-OER**. Dat valt onder Ed's "geen OER → antwoorden op basis van de aanwezige documenten", niet onder de
-VP-behandeling. GPM (25697) / OA (25698) als documenten-only opleidingen is een aparte beslissing
-(documenten vereisen nu een OER-anker); eerst met Ed bespreken. Scope `deltion` is daarom **niet**
-uitgebreid met 25697/25698 in deze pass.
+**PW = uitgesteld (bevinding, wijzigt het ontwerp).** Alle drie de PW "opleiding-vernoemde" PDF's
+blijken bij tekst-extractie **landelijke kwalificatiedossier-profielen** ("Profiel van
+kwalificatiedossier: Pedagogisch Werk 23285 » Onderwijsassistent 25698 / Pedagogisch medewerker
+kinderopvang 25696 / Gespecialiseerd pedagogisch medewerker", Penvoerder Sectorkamer), **geen**
+Deltion-studiegidsen — en er zit **geen** bestand met "studiegids" in de naam in de PW-map. PW heeft
+dus **geen geleverde studiegids/OER**. Dat valt onder Ed's "geen OER → antwoorden op basis van de
+aanwezige documenten", niet onder de VP-behandeling. GPM (25697) / OA (25698) als documenten-only
+opleidingen is een aparte beslissing (documenten vereisen nu een OER-anker); eerst met Ed bespreken.
+Scope `deltion` is daarom **niet** uitgebreid met 25697/25698 in deze pass.
 
 **Label-polish open.** De bron toont nu nog "OER …" (de bron-`titel` in `bron_catalogus`), niet
 "Studiegids …". De studiegids-tekst zelf begint met "# Studiegids Mbo-Verpleegkundige …", dus de
