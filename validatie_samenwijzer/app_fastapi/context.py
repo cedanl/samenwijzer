@@ -20,6 +20,7 @@ from validatie_samenwijzer.bron_catalogus import (
     laad_kwalificatiedossier_tekst,
     laad_oer_tekst,
     laad_skills_tekst,
+    oer_bron_label,
     resolve_oer_pad,
 )
 from validatie_samenwijzer.chat import bouw_prompt
@@ -122,6 +123,7 @@ def laad_context(
             leerweg=row["leerweg"],
             cohort=row["cohort"],
             crebo=row["crebo"],
+            bron_label=oer_bron_label(row["bestandspad"]),
             oer_tekst=tekst,
             kd_tekst=laad_kwalificatiedossier_tekst(row["crebo"], row["cohort"]),
             skills_tekst=laad_skills_tekst(row["crebo"]),

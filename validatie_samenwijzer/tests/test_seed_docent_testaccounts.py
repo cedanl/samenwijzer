@@ -19,7 +19,7 @@ from validatie_samenwijzer import db, opleiding  # noqa: E402
 # kwic-allowlist (scope.ZICHTBARE_OPLEIDINGEN): {25122, 25779}
 KWIC = "kwic"
 KWIC_DISPLAY = "KW1C"
-# deltion-allowlist: {23285, 25696, 25655}
+# deltion-allowlist: {23285, 25696, 25655, 27145}
 DELTION = "deltion"
 DELTION_DISPLAY = "Deltion College"
 # graafschap en rijn_ijssel hebben beide 27015/27016 in hun allowlist
@@ -124,7 +124,9 @@ def test_alle_leerwegen_van_elke_genoemde_crebo_worden_gekoppeld(conn, seed):
     assert _gekoppelde_oers(conn, "docent-a") == {bol, bbl, ander}
 
 
-def test_per_crebo_alleen_het_nieuwste_cohort(conn, seed):
+def test_alle_cohorten_van_crebo_gekoppeld(conn, seed):
+    # Correctie 2026-12-15: álle cohorten tellen mee (niet alleen het nieuwste); een docent ziet
+    # dus elk geleverd cohort van zijn crebo. Sluit aan op scope.filter_zichtbare_rijen.
     oud = seed.oer(
         "Mbo Verpleegkundige",
         crebo="25655",
@@ -142,9 +144,7 @@ def test_per_crebo_alleen_het_nieuwste_cohort(conn, seed):
 
     prov.provision(conn, [{"handle": "docent-a", "instelling": DELTION, "crebos": ["25655"]}])
 
-    gekoppeld = _gekoppelde_oers(conn, "docent-a")
-    assert gekoppeld == {nieuw}
-    assert oud not in gekoppeld
+    assert _gekoppelde_oers(conn, "docent-a") == {oud, nieuw}
 
 
 def test_zonder_in_scope_oers_geen_account(conn, seed, caplog):

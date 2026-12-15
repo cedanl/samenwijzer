@@ -361,6 +361,7 @@ class OerInvoer:
     leerweg: str = ""
     cohort: str = ""
     crebo: str | None = None
+    bron_label: str = "OER"
     oer_tekst: str = ""
     kd_tekst: str = ""
     skills_tekst: str = ""
@@ -415,9 +416,22 @@ _SKILLS_KOP = re.compile(
 )
 
 
-def _kop_oer(i: int, instelling: str, opleiding: str, leerweg: str, cohort: str) -> str:
+def oer_bron_label(bestandspad: str) -> str:
+    """Label voor het OER-bronslot: ``Studiegids`` als de leidende bron een gepromoveerde
+    studiegids is (bestandspad onder ``_documenten/studiegids/``), anders ``OER``.
+
+    Sommige instellingen (Deltion) leveren geen document met de titel 'OER' maar een *studiegids*
+    als leidend onderwijsdocument; de citatie moet dan de echte term tonen (juridische
+    citatieplicht). Zie ``scripts/promoveer_studiegids_tot_oer.py``.
+    """
+    return "Studiegids" if "_documenten/studiegids/" in bestandspad.replace("\\", "/") else "OER"
+
+
+def _kop_oer(
+    i: int, instelling: str, opleiding: str, leerweg: str, cohort: str, soort: str = "OER"
+) -> str:
     label = " · ".join(d for d in (instelling, opleiding, f"{leerweg} {cohort}".strip()) if d)
-    return f"=== OER {i}: {label} ==="
+    return f"=== {soort} {i}: {label} ==="
 
 
 def _kop_document(i: int, kop: str, instelling: str) -> str:
@@ -481,9 +495,9 @@ class BronCatalogus:
             crebo = str(o.crebo) if o.crebo else None
             opleiding = schoon_opleiding_naam(o.opleiding, crebo or "")
             blokken: list[tuple[str, str, Bron | None]] = []
-            kop_oer = _kop_oer(i, o.instelling, opleiding, o.leerweg, o.cohort)
+            kop_oer = _kop_oer(i, o.instelling, opleiding, o.leerweg, o.cohort, soort=o.bron_label)
             if o.oer_tekst.strip():
-                titel = " ".join(f"OER {opleiding} {o.leerweg} {o.cohort}".split())
+                titel = " ".join(f"{o.bron_label} {opleiding} {o.leerweg} {o.cohort}".split())
                 blokken.append((kop_oer, o.oer_tekst, Bron("studiegids", titel, oer_id=o.oer_id)))
             else:
                 blokken.append((kop_oer, _OER_ONLEESBAAR, None))

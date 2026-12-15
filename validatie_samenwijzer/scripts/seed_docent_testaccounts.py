@@ -1,7 +1,7 @@
 """Provisioning van docent-testaccounts (mentor-type) gekoppeld aan hun in-scope OER's.
 
 Draait ADDITIEF na ``seed_bulk`` (geen reset): maakt per handle één mentor-account (idempotent) en
-koppelt dat aan de zichtbare OER's (nieuwste cohort) van álle opgegeven crebo's. De koppeling
+koppelt dat aan de zichtbare OER's (álle cohorten) van álle opgegeven crebo's. De koppeling
 handle → instelling + crebo's komt uit een EXTERN, niet-getrackt JSON-bestand; er staan nooit
 echte namen in de repo. De mapping is leidend: er wordt niet op opleidingsnaam samengevoegd.
 
@@ -37,10 +37,11 @@ WACHTWOORD = "Welkom123"
 
 
 def _los_oers_op(conn: sqlite3.Connection, instelling: str, crebos: list[str]) -> list[sqlite3.Row]:
-    """In-scope OER-rijen voor ``instelling`` + ``crebos``: alleen het nieuwste cohort per crebo.
+    """In-scope OER-rijen voor ``instelling`` + ``crebos``: álle cohorten en leerwegen.
 
-    De mapping is leidend: elke genoemde in-scope crebo houdt al zijn leerwegen; er wordt niet op
-    opleidingsnaam samengevoegd.
+    De mapping is leidend: elke genoemde in-scope crebo houdt al zijn cohorten en leerwegen; er
+    wordt niet op opleidingsnaam samengevoegd en niet op nieuwste cohort gereduceerd (correctie
+    2026-12-15, sluit aan op scope.filter_zichtbare_rijen: álle cohorten tellen mee).
     """
     gewenst = {str(c) for c in crebos}
     kandidaten = [
