@@ -46,7 +46,7 @@ ZICHTBARE_OPLEIDINGEN: dict[str, frozenset[str]] = {
             "27138",
         }
     ),
-    "deltion": frozenset({"23285", "25696", "25655"}),
+    "deltion": frozenset({"23285", "25696", "25655", "27145", "25697", "25698"}),
     "graafschap": frozenset({"25633", "25998", "25999", "27015", "27016", "27110"}),
     "kwic": frozenset({"25122", "25779"}),
     "rijn_ijssel": frozenset({"27015", "27016"}),

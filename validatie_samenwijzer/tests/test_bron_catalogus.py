@@ -9,6 +9,7 @@ from validatie_samenwijzer.bron_catalogus import (
     BronCatalogus,
     BronRegister,
     OerInvoer,
+    oer_bron_label,
 )
 from validatie_samenwijzer.chat import splits_bronnen
 from validatie_samenwijzer.documenten import GekozenDocument
@@ -56,6 +57,22 @@ def test_titels_uniek_en_met_identifiers():
     oer, examen, _, kd, skills = cat.bronnen
     assert oer.oer_id == 7 and examen.doc_id == 11
     assert kd.crebo == "25180" and kd.oer_id == 7 and skills.crebo == "25180"
+
+
+def test_oer_bron_label_uit_bestandspad():
+    # Een gepromoveerde studiegids leeft onder _documenten/studiegids/; een gewone OER in de root.
+    assert oer_bron_label("oeren/deltion_oeren/_documenten/studiegids/studiegids-27145-bol.md") == (
+        "Studiegids"
+    )
+    assert oer_bron_label("oeren/graafschap_oeren/25999_BOL_2026__ICT.md") == "OER"
+
+
+def test_studiegids_label_in_kop_en_citatie():
+    # bron_label="Studiegids" (Deltion) → kop én citatie-titel tonen "Studiegids", niet "OER".
+    cat = BronCatalogus.bouw([_oer(bron_label="Studiegids")])
+    (oer,) = cat.bronnen
+    assert oer.titel == "Studiegids Kok BOL 2025"
+    assert cat.oers[0].blokken[0].kop == "=== Studiegids 1: Curio · Kok · BOL 2025 ==="
 
 
 def test_koppen_identiek_in_single_en_multi():
