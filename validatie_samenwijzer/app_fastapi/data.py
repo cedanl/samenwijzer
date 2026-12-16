@@ -200,7 +200,7 @@ def geldige_oer_ids(
 def opleidingen_boom(conn: sqlite3.Connection, scope_actief: bool = True) -> list[dict]:
     """Geneste keuzeboom instelling → leerweg → opleiding → cohort voor de publieke kiezer.
 
-    Alleen geïndexeerde, in-scope OER's (nieuwste cohort). Opleidingsnamen via de autoritatieve
+    Alleen geïndexeerde, in-scope OER's (álle cohorten). Opleidingsnamen via de autoritatieve
     crebo-lookup; een naam die binnen één cohort meerdere crebo's dekt levert meerdere oer_ids op.
     """
     geindexeerd = [r for r in db.get_alle_oers_met_instelling(conn) if r["geindexeerd"]]
