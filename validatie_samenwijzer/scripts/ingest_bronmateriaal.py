@@ -311,7 +311,10 @@ def _classificeer_curio(bestanden: list[str]) -> list[Item]:
                     )
                     continue
                 naam = re.sub(r"\s*\(Crebonr\.?\s*\d+\)", "", m["naam"]).strip()
+                # Versie alleen toevoegen bij >1 versie: zo blijft de slug/titel van een
+                # enkelvoudige (crebo, cohort) stabiel (upsert op z'n plek, geen wees-rijen).
                 versie_in_titel = f" v{m['versie']}" if meerdere_versies else ""
+                versie_in_slug = f"-v{m['versie']}" if meerdere_versies else ""
                 opmerking = ""
                 if dup:
                     opmerking = (
@@ -324,7 +327,7 @@ def _classificeer_curio(bestanden: list[str]) -> list[Item]:
                         bestand,
                         "examenplan",
                         f"Examenplan {naam} ({crebo}) cohort {cohort}{versie_in_titel}",
-                        f"{crebo}-{cohort}-v{m['versie']}-{naam}",
+                        f"{crebo}-{cohort}{versie_in_slug}-{naam}",
                         crebo=crebo,
                         cohort=cohort,
                         versie_label=f"v{m['versie']}",
