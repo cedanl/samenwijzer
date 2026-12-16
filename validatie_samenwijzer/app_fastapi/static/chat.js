@@ -53,7 +53,17 @@ function renderMarkdown(md) {
     if (/^\s*>\s?/.test(line)) {
       flush(); const q = [];
       while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
-      html += `<blockquote>${inline(q.join(" "))}</blockquote>`; continue;
+      let tekst = q.join(" ");
+      /* Bron-opmaak: alleen een met [[OER]] gemarkeerd citaat krijgt de OER-opmaak; de
+         waarschuwings-blockquote (⚠) houdt zijn eigen stijl; al het andere (KD, regeling) valt
+         terug op de neutrale niet-OER-opmaak. Tijdens het streamen arriveert [[OER]] in stukjes
+         ("[[", "OER", "]]"); een echt citaat opent met '"', dus een leidende '[' kan alleen (een
+         deel van) de tag zijn. We behandelen elk begin-prefix van [[OER]] als de tag en strippen
+         het meteen, zodat er nooit een kale '[' in beeld flikkert. */
+      let klasse = "cite-overig";
+      if (/^\s*⚠/.test(tekst)) { klasse = "cite-waarschuwing"; }
+      else if (/^\s*\[/.test(tekst)) { klasse = "cite-oer"; tekst = tekst.replace(/^\s*\[\[?(?:O(?:E(?:R(?:\]\]?)?)?)?)?\s*/, ""); }
+      html += `<blockquote class="${klasse}">${inline(tekst)}</blockquote>`; continue;
     }
     if (/^\s*[-*+]\s+/.test(line)) {
       flush(); let items = "";

@@ -254,10 +254,18 @@ Bij ELKE claim uit {claim_bronnen} of een juridische regeling (een blok zonder
 [INFORMATIEF] in de kop), MOET je:
 1. de bron noemen ({bron_noemen}),
 2. de exacte vindplaats noemen — sectie-nummer, kopje, artikel of paginanummer,
-3. de relevante passage WOORDELIJK citeren tussen dubbele aanhalingstekens, op
-   een APARTE regel als markdown-blockquote (de regel begint met "> "), zodat de
-   verwijzing visueel als juridisch citaat opvalt. Zet bron + vindplaats op de
-   regel ervoor.
+3. de relevante passage WOORDELIJK citeren tussen dubbele aanhalingstekens — bij
+   voorkeur 2 tot 4 aaneengesloten zinnen die de passage volledig weergeven, geen
+   losgetrokken halve zin — op een APARTE regel als markdown-blockquote (de regel
+   begint met "> "), zodat de verwijzing visueel als juridisch citaat opvalt. Zet
+   bron + vindplaats op de regel ervoor.
+
+Markeer de bron van elk citaat. Komt het citaat uit de OER zelf, zet dan direct
+na "> " de tag [[OER]] (dus: > [[OER]] "…"). Doe dit bij ELK OER-citaat, ook bij
+het tweede of derde in hetzelfde antwoord — nooit overslaan. Komt het citaat uit
+een ANDERE bron — het kwalificatiedossier, het examenreglement of een andere
+instellingsregeling — laat de tag dan WEG. Zo krijgt alleen een OER-citaat de
+OER-opmaak in beeld.
 
 {citatie_voorbeelden}
 
@@ -339,7 +347,7 @@ _CITATIE_ENKEL = {
     "citatie_voorbeelden": """\
 Voorbeeld OER:
 Volgens de OER, sectie 3.2 "Bindend studieadvies":
-> "De student ontvangt uiterlijk in juli van het eerste studiejaar een bindend studieadvies."
+> [[OER]] "De student krijgt in juli een bindend studieadvies. Dit is negatief onder 40 punten."
 
 Voorbeeld regeling:
 Volgens het Examenreglement, artikel 6.3 "Herkansingen":
@@ -382,7 +390,7 @@ _CITATIE_MULTI = {
     "citatie_voorbeelden": """\
 Voorbeeld:
 OER 1, sectie 3.2 "Bindend studieadvies":
-> "De student ontvangt uiterlijk in juli..."
+> [[OER]] "De student krijgt in juli een bindend studieadvies. Dit is negatief onder 40 punten."
 
 Voor het KD: De OER beschrijft dit niet. Volgens Kwalificatiedossier 1,
 kerntaak B1-K1:

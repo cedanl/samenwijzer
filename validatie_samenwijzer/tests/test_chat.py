@@ -845,6 +845,31 @@ def test_citatieplicht_eist_markdown_blockquote():
         assert '> "' in systeem
 
 
+def test_citaatlengte_vraagt_meerdere_zinnen():
+    """Het woordelijk citaat moet een volledige passage van meerdere zinnen zijn,
+    geen losgetrokken halve zin."""
+    single = _enkel("OER-tekst", "ICT", "Rijn IJssel")
+    multi = _meervoudig(
+        [_oer_item(tekst="A", display_naam="X"), _oer_item(tekst="B", display_naam="Y")]
+    )
+    for systeem in (single, multi):
+        assert "aaneengesloten zinnen" in systeem
+
+
+def test_oer_citaat_krijgt_bron_tag_niet_oer_citaat_niet():
+    """Alleen een citaat uit de OER zelf wordt met [[OER]] gemarkeerd zodat de UI er de
+    OER-opmaak op legt; citaten uit KD/regeling blijven ongetagd (neutrale opmaak)."""
+    single = _enkel("OER-tekst", "ICT", "Rijn IJssel")
+    multi = _meervoudig(
+        [_oer_item(tekst="A", display_naam="X"), _oer_item(tekst="B", display_naam="Y")]
+    )
+    for systeem in (single, multi):
+        # De instructie benoemt de tag en het weglaten ervan bij andere bronnen.
+        assert "[[OER]]" in systeem
+        # Het OER-voorbeeld toont de tag direct na de blockquote-marker.
+        assert '> [[OER]] "' in systeem
+
+
 def test_bouw_systeem_zonder_instelling_bron_geen_blok():
     systeem = _enkel("OER-tekst", "Kok", "Da Vinci")
     assert "=== EXAMENREGLEMENT" not in systeem

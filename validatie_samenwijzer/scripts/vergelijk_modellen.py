@@ -61,8 +61,11 @@ HAIKU_DREMPEL = 100_000
 
 # Alleen citaten die als eigen regel/alinea staan ("..." of > "..."), zoals de prompt eist;
 # losse aanhalingstekens midden in een zin leveren te veel valse alarmen op (verkeerd gepaard).
+# De optionele [[OER]]-bronmarkering vóór het citaat (zie chat.py) telt mee: anders valt de
+# leidende OER-bron uit de meting.
 _CITAAT = re.compile(
-    rf"^[ \t>*_-]*[\"“„]([^\"”“„\n]{{{MIN_CITAAT_TEKENS},}})[\"”“][ \t*_.]*$", re.MULTILINE
+    rf"^[ \t>*_-]*(?:\[\[OER\]\]\s*)?[\"“„]([^\"”“„\n]{{{MIN_CITAAT_TEKENS},}})[\"”“][ \t*_.]*$",
+    re.MULTILINE,
 )
 # Weglatingstekens en opsommingen (`;`) in een citaat: elk deel moet los in de bron staan.
 _SCHEIDING = re.compile(r"\.{3}|…|\[\s*\.{3}\s*\]|\[…\]|;")
