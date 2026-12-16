@@ -1,30 +1,6 @@
-# Examenplan Allround medewerker facilitaire dienstverlening (27139) cohort 2026
+# Examenplan Allround medewerker facilitaire dienstverlening (27139) cohort 2026 v1.0
 
-Bronbestand: Allround medewerker facilitaire dienstverlening-27139-2026 v2.0.pdf
-
-Wijzigingsblad
-Onderwijs- en examenregeling
-Naam opleiding Allround medewerker facilitaire dienstverlening
-Leerweg BOL
-Niveau MBO 3
-Cohortjaar 2026
-Naam kwalificatiedossier Allround medewerker facilitaire dienstverlening
-Crebonummer 27139
-Locatie
-Documentversie 2.0
-Beste student,
-Aan het begin van je opleiding ben je geïnformeerd over de Onderwijs- en Examenregeling (OER) van jouw
-opleiding. Dit wijzigingsblad brengt je op de hoogte van een wijziging op deze OER.
-Op [verwijderd]:18:35 heeft de examencommissie een wijziging ten aanzien van jouw examenprogramma
-goedgekeurd.
-Tijdens een bijeenkomst met je studieloopbaanbegeleider worden de wijzigingen in de OER besproken.
-De volgende zaken zijn gewijzigd:
-Wijzigingen
-Wijziging 1 Was:
-ovg
-Wordt:
-cijfer met 1 decimaal
-1 / 4
+Bronbestand: Allround medewerker facilitaire dienstverlening-27139-2026 v1.0.pdf
 
 Examenplan Allround medewerker facilitaire dienstverlening MBO 3
 | Naam         | Crebonr.     |     |     |         |     |        |            |     |        | Studiejaar  |     | Vaststellingsdat |     |        |
@@ -33,8 +9,8 @@ Examenplan Allround medewerker facilitaire dienstverlening MBO 3
 | kwalificatie | kwalificatie |     |     |         |     |        |            |     |        | diplomering |     | um examenplan    |     |        |
 Allround
 medewerker
-|     |     | 27139 |     | BOL |     | 2026 | augustus |     | MBO 3 | 2028 |     | juli 2026 |     | 2.0 |
-| --- | --- | ----- | --- | --- | --- | ---- | -------- | --- | ----- | ---- | --- | --------- | --- | --- |
+|     |     | 27139 |     | BOL |     | 2026 | augustus |     | MBO 3 |     | 2028 | april 2026 |     | 1.0 |
+| --- | --- | ----- | --- | --- | --- | ---- | -------- | --- | ----- | --- | ---- | ---------- | --- | --- |
 facilitaire
 dienstverlening
 Beroepsgerichte examens
@@ -42,16 +18,16 @@ Examinator
 Examen
 Code Titel Duur examen Plaats afname Weging Examen vorm Planning
 resultaat
-|              |              |     |           |     |        |     | BPV | School |        |           |     |     |     |              |
-| ------------ | ------------ | --- | --------- | --- | ------ | --- | --- | ------ | ------ | --------- | --- | --- | --- | ------------ |
-| V26_27139_B1 | Verleent     |     |           |     |        |     |     |        |        | Cijfer (1 |     |     |     |              |
-|              |              |     | 0 Minuten |     | School |     | Nee | Ja     | 100,0% |           |     |     | P   | Periode FLEX |
-| K1           | gastvrijheid |     |           |     |        |     |     |        |        | decimaal) |     |     |     |              |
+|              |              |     |           |     |        |     | BPV | School |        |     |       |     |     |              |
+| ------------ | ------------ | --- | --------- | --- | ------ | --- | --- | ------ | ------ | --- | ----- | --- | --- | ------------ |
+| V26_27139_B1 | Verleent     |     |           |     |        |     |     |        |        |     |       |     |     |              |
+|              |              |     | 0 Minuten |     | School |     | Nee | Ja     | 100,0% |     | O/V/G |     | P   | Periode FLEX |
+| K1           | gastvrijheid |     |           |     |        |     |     |        |        |     |       |     |     |              |
 verricht
-| V26_27139_B1 | facilitaire  |     |           |     |        |     |     |     |        | Cijfer (1 |     |     |     |              |
-| ------------ | ------------ | --- | --------- | --- | ------ | --- | --- | --- | ------ | --------- | --- | --- | --- | ------------ |
-|              |              |     | 0 Minuten |     | School |     | Nee | Ja  | 100,0% |           |     |     | P   | Periode FLEX |
-| K2           | werkzaamhede |     |           |     |        |     |     |     |        | decimaal) |     |     |     |              |
+| V26_27139_B1 | facilitaire  |     |           |     |        |     |     |     |        |     |       |     |     |              |
+| ------------ | ------------ | --- | --------- | --- | ------ | --- | --- | --- | ------ | --- | ----- | --- | --- | ------------ |
+|              |              |     | 0 Minuten |     | School |     | Nee | Ja  | 100,0% |     | O/V/G |     | P   | Periode FLEX |
+| K2           | werkzaamhede |     |           |     |        |     |     |     |        |     |       |     |     |              |
 n
 Beroepsgerichte taal- en rekenexamens
 |          |       | Duur   |     | Plaats |     | Examinator |        | Examen    | Examen |            |     |     | Vaardighei |           |
@@ -70,32 +46,32 @@ Engels
 Spreken
 A2
 Keuzedelen
-|      |       |          |     |            |     | Duur   | Plaats | Examinator |        |        | Examen    |     | Examen |          |
-| ---- | ----- | -------- | --- | ---------- | --- | ------ | ------ | ---------- | ------ | ------ | --------- | --- | ------ | -------- |
-| Code | Titel | K-nummer |     | Kenmerking |     |        |        |            |        | Weging |           |     |        | Planning |
-|      |       |          |     |            |     | examen | afname |            |        |        | resultaat |     | vorm   |          |
-|      |       |          |     |            |     |        |        | BPV        | School |        |           |     |        |          |
+|      |       |          |     |            |     | Duur   | Plaats | Examinator |        |        |     | Examen    | Examen |          |
+| ---- | ----- | -------- | --- | ---------- | --- | ------ | ------ | ---------- | ------ | ------ | --- | --------- | ------ | -------- |
+| Code | Titel | K-nummer |     | Kenmerking |     |        |        |            |        | Weging |     |           |        | Planning |
+|      |       |          |     |            |     | examen | afname |            |        |        |     | resultaat | vorm   |          |
+|      |       |          |     |            |     |        |        | BPV        | School |        |     |           |        |          |
 Oriëntatie
-|           | op         |     |      |     |     |            |        |     |     |        |     |        |     | Periode  |
-| --------- | ---------- | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | --- | ------ | --- | -------- |
-| V26_K1485 |            |     | 1485 | VGG |     | 40 Minuten | School | Nee | Ja  | 100,0% |     | Cijfer | E   |          |
-|           | ondernemer |     |      |     |     |            |        |     |     |        |     |        |     | FLEX     |
+| op         |     |     |      |     |     |            |        |     |     |        |     |        |     | Periode  |
+| ---------- | --- | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | --- | ------ | --- | -------- |
+| V26_K1485  |     |     | 1485 | VGG |     | 40 Minuten | School | Nee | Ja  | 100,0% |     | Cijfer | E   |          |
+| ondernemer |     |     |      |     |     |            |        |     |     |        |     |        |     | FLEX     |
 schap
 Periode
 V26_K0017 Catering 0017 VGG 0 Minuten School Nee Ja 100,0% Cijfer P
 FLEX
 Internationa
 al I:
-| C2026_K00 | bewustzijn    |     |      |     |     |            |        |     |     |        | Cijfer (1 |     |     |     |
-| --------- | ------------- | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | --------- | --- | --- | --- |
-|           |               |     | 0055 | DLB |     | 30 Minuten | School | Nee | Ja  | 100,0% |           |     | M   |     |
-| 55        | (interculture |     |      |     |     |            |        |     |     |        | decimaal) |     |     |     |
+| C2026_K00 bewustzijn |     |     |      |     |     |            |        |     |     |        |     | Cijfer (1 |     | Periode  |
+| -------------------- | --- | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | --- | --------- | --- | -------- |
+|                      |     |     | 0055 | DLB |     | 30 Minuten | School | Nee | Ja  | 100,0% |     |           | M   |          |
+| 55 (interculture     |     |     |      |     |     |            |        |     |     |        |     | decimaal) |     | FLEX     |
 le)
 diversiteit
-|           | Klantcontac  |     |      |     |     |            |        |     |     |        |       |     |     | Periode  |
-| --------- | ------------ | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | ----- | --- | --- | -------- |
-| V26_K0059 |              |     | 0059 | VGG |     | 50 Minuten | School | Nee | Ja  | 100,0% | O/V/G |     | S   |          |
-|           | t en-verkoop |     |      |     |     |            |        |     |     |        |       |     |     | FLEX     |
+| Klantcontac  |     |     |      |     |     |            |        |     |     |        |     |       |     | Periode  |
+| ------------ | --- | --- | ---- | --- | --- | ---------- | ------ | --- | --- | ------ | --- | ----- | --- | -------- |
+| V26_K0059    |     |     | 0059 | VGG |     | 50 Minuten | School | Nee | Ja  | 100,0% |     | O/V/G | S   |          |
+| t en-verkoop |     |     |      |     |     |            |        |     |     |        |     |       |     | FLEX     |
 Beroepspraktijkvorming
 Code Naam Omschrijving Examenresultaat Beoordeling BPV onderdeel Planning
 De inspanningen
@@ -117,7 +93,7 @@ afgegeven en bij het
 examendossier van de
 kandidaat gevoegd.
 Generieke examens
-2 / 4
+1 / 3
 
 |            | Duur   | Plaats | Examinator |        | Examen    | Examen |            | Vaardighei |          |
 | ---------- | ------ | ------ | ---------- | ------ | --------- | ------ | ---------- | ---------- | -------- |
@@ -180,7 +156,7 @@ V26-L_27139 Motievenreflectie Loopbaan L-motievenreflectie  100,0% Voldaan/niet 
 V26-L_27139 Werkexploratie Loopbaan L-werkexploratie  100,0% Voldaan/niet voldaan
 V26-L_27139 Loopbaansturing Loopbaan L-loopbaansturing  100,0% Voldaan/niet voldaan
 V26-L_27139 Netwerken Loopbaan L-netwerken  100,0% Voldaan/niet voldaan
-3 / 4
+2 / 3
 
 Appendix
 | Examenvormen                 | Vakken           | Vaardigheden           |
@@ -195,4 +171,4 @@ Appendix
 S = Schriftelijk examen/werkstuk
 M = Mondeling examen
 D = Digitaal examen
-4 / 4
+3 / 3

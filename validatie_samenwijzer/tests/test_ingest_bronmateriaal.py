@@ -14,7 +14,7 @@ def _per_bestand(items: list[ib.Item]) -> dict[str, ib.Item]:
     return {i.bestand: i for i in items}
 
 
-def test_curio_examenregelement_hoogste_versie_en_duplicaten():
+def test_curio_examenregelement_alle_versies_byte_dup_eruit():
     bestanden = [
         "Examenregelement/Keuken/Kok-27060-2026 v1.0.pdf",
         "Examenregelement/Keuken/Kok-27060-2026 v1.0 (1).pdf",
@@ -27,23 +27,40 @@ def test_curio_examenregelement_hoogste_versie_en_duplicaten():
     kok = items["Examenregelement/Keuken/Kok-27060-2026 v1.0.pdf"]
     assert (kok.status, kok.soort, kok.bereik) == (ib.INGENOMEN, "examenplan", "opleiding")
     assert (kok.crebo, kok.cohort, kok.leerweg, kok.versie_label) == ("27060", "2026", "", "v1.0")
+    # ' (1)'-kopie van dezelfde versie blijft een duplicaat en gaat eruit
     assert items["Examenregelement/Keuken/Kok-27060-2026 v1.0 (1).pdf"].status == ib.OVERGESLAGEN
 
+    # Twee verschillende versies: béide ingenomen (geen recency-reductie meer)
     oud = items[
         "Examenregelement/Keuken/Leidinggevende facilitaire dienstverlening-27140-2026 v1.0.pdf"
     ]
     nieuw = items[
         "Examenregelement/Keuken/Leidinggevende facilitaire dienstverlening-27140-2026 v2.0.pdf"
     ]
-    assert oud.status == ib.OVERGESLAGEN and "oudere versie" in oud.reden
+    assert oud.status == ib.INGENOMEN and oud.versie_label == "v1.0"
     assert nieuw.status == ib.INGENOMEN and nieuw.versie_label == "v2.0"
+    assert oud.md_pad != nieuw.md_pad  # versie in de slug → aparte bestemming
+    # bij >1 versie draagt de titel de versie, zodat ze onderscheidbaar zijn
+    assert oud.titel.endswith("cohort 2026 v1.0") and nieuw.titel.endswith("cohort 2026 v2.0")
 
-    # crebo-toevoeging in de naam komt niet in de titel
+    # crebo-toevoeging in de naam komt niet in de titel; één versie → geen versie in de titel
     foodservice = items[
         "Examenregelement/Keuken/Medewerker foodservice (Crebonr. 27061)-27061-2026 v1.0.pdf"
     ]
     assert foodservice.titel == "Examenplan Medewerker foodservice (27061) cohort 2026"
     assert foodservice.md_pad.startswith("oeren/curio_oeren/_documenten/examenplan/27061-2026-")
+
+
+def test_curio_onderwijsovereenkomst_2021_wordt_ingenomen():
+    (item,) = ib.classificeer(
+        "curio", ["onderwijsovereenkomst-ook-beroepsonderwijs-derde-leerweg-2021-2022.pdf"]
+    )
+    assert (item.status, item.soort, item.bereik) == (
+        ib.INGENOMEN,
+        "praktijkovereenkomst",
+        "instelling",
+    )
+    assert item.versie_label == "2021-2022"
 
 
 @pytest.mark.parametrize(

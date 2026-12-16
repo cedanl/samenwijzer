@@ -168,7 +168,14 @@ def _classificeer_curio(bestanden: list[str]) -> list[Item]:
         ),
         (
             "onderwijsovereenkomst-ook",
-            lambda b: _overgeslagen(b, "verouderd (onderwijsovereenkomst 2021-2022)"),
+            lambda b: _ingenomen(
+                inst,
+                b,
+                "praktijkovereenkomst",
+                "Onderwijsovereenkomst beroepsonderwijs (ook derde leerweg) 2021-2022",
+                "onderwijsovereenkomst-beroepsonderwijs-derde-leerweg-2021-2022",
+                versie_label="2021-2022",
+            ),
         ),
         (
             "protocol kluiscontrole",
@@ -288,37 +295,45 @@ def _classificeer_curio(bestanden: list[str]) -> list[Item]:
         else:
             items.append(_overgeslagen(bestand, "geen classificatieregel voor deze map"))
 
-    # Examenregelement: per (crebo, cohort) alleen de hoogste versie; " (1)" = duplicaat.
+    # Examenregelement: álle versies én cohorten meenemen (geen recency-reductie, Ed 16-12-2026).
+    # Alleen een ' (1)'-kopie náást een gelijknamig origineel van dezelfde versie is een duplicaat.
     for (crebo, cohort), kandidaten in sorted(examenregelementen.items()):
-        beste = max(kandidaten, key=lambda k: (k[0], not k[1]))
+        per_versie: dict[tuple[int, ...], list[tuple[bool, str, re.Match]]] = {}
         for versie, dup, bestand, m in kandidaten:
-            if (versie, dup, bestand) != (beste[0], beste[1], beste[2]):
-                if dup and any(k[0] == versie and not k[1] for k in kandidaten):
-                    reden = "duplicaat (' (1)'-kopie van een bestaand bestand)"
-                else:
-                    reden = f"oudere versie (v{'.'.join(map(str, beste[0]))} aanwezig)"
-                items.append(_overgeslagen(bestand, reden))
-                continue
-            naam = re.sub(r"\s*\(Crebonr\.?\s*\d+\)", "", m["naam"]).strip()
-            opmerking = ""
-            if dup:
-                opmerking = (
-                    "enige exemplaar van deze versie is een ' (1)'-bestand; toch ingenomen "
-                    "(geen origineel aanwezig om op terug te vallen)"
+            per_versie.setdefault(versie, []).append((dup, bestand, m))
+        meerdere_versies = len(per_versie) > 1
+        for versie, groep in sorted(per_versie.items()):
+            heeft_origineel = any(not dup for dup, _, _ in groep)
+            for dup, bestand, m in groep:
+                if dup and heeft_origineel:
+                    items.append(
+                        _overgeslagen(bestand, "duplicaat (' (1)'-kopie van een bestaand bestand)")
+                    )
+                    continue
+                naam = re.sub(r"\s*\(Crebonr\.?\s*\d+\)", "", m["naam"]).strip()
+                # Versie alleen toevoegen bij >1 versie: zo blijft de slug/titel van een
+                # enkelvoudige (crebo, cohort) stabiel (upsert op z'n plek, geen wees-rijen).
+                versie_in_titel = f" v{m['versie']}" if meerdere_versies else ""
+                versie_in_slug = f"-v{m['versie']}" if meerdere_versies else ""
+                opmerking = ""
+                if dup:
+                    opmerking = (
+                        "enige exemplaar van deze versie is een ' (1)'-bestand; toch ingenomen "
+                        "(geen origineel aanwezig om op terug te vallen)"
+                    )
+                items.append(
+                    _ingenomen(
+                        inst,
+                        bestand,
+                        "examenplan",
+                        f"Examenplan {naam} ({crebo}) cohort {cohort}{versie_in_titel}",
+                        f"{crebo}-{cohort}{versie_in_slug}-{naam}",
+                        crebo=crebo,
+                        cohort=cohort,
+                        versie_label=f"v{m['versie']}",
+                        opmerking=opmerking,
+                    )
                 )
-            items.append(
-                _ingenomen(
-                    inst,
-                    bestand,
-                    "examenplan",
-                    f"Examenplan {naam} ({crebo}) cohort {cohort}",
-                    f"{crebo}-{cohort}-{naam}",
-                    crebo=crebo,
-                    cohort=cohort,
-                    versie_label=f"v{m['versie']}",
-                    opmerking=opmerking,
-                )
-            )
     return items
 
 

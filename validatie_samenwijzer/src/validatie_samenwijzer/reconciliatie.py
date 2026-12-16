@@ -212,7 +212,7 @@ def onderwijsdekking(conn: sqlite3.Connection, oeren_pad: Path) -> tuple[CreboDe
     """OER + KD-dekking per in-scope opleiding (instelling × crebo).
 
     Volgt ``dekking.py`` §1: filtert de geïndexeerde OER-rijen met ``filter_zichtbare_rijen``
-    (de allowlist bevat precies de vijf leverende instellingen, nieuwste cohort wint) en
+    (de allowlist bevat precies de vijf leverende instellingen; álle cohorten tellen mee) en
     dedupliceert op ``(instelling, crebo)``. OER-leesbaar = minstens één leesbare OER-rij;
     KD-leesbaar via ``laad_kwalificatiedossier_tekst`` (alleen ``<crebo>.md``, crebo-gedeeld,
     dus gecachet per crebo).
