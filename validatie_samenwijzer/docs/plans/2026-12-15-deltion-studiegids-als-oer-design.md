@@ -1,6 +1,6 @@
 # Deltion: studiegids als OER + nieuwe-cohort-opleidingen (VP + PW)
 
-Datum: 2026-12-15 · Status: **VP live op prod**; PW uitgesteld (zie Uitvoering); label-polish open
+Datum: 2026-12-15 · Status: **VP + PW live op prod** (PW als documents-only opleidingen, besluit Ed 15-12)
 
 ## Intentie & waarom
 Deltion levert geen document met de titel "OER"; hun leidende onderwijsdocument heet **studiegids**
@@ -107,15 +107,24 @@ Resultaat (geverifieerd op prod, DB op `/data`-volume, back-up `/data/validatie.
 - Bijvangst-fix: `seed_docent_testaccounts` koppelde "nieuwste cohort" terwijl `scope` sinds #325
   álle cohorten teruggeeft (stale docstring + test, geen CI-gate). Rechtgezet naar **alle cohorten**.
 
-**PW = uitgesteld (bevinding, wijzigt het ontwerp).** Alle drie de PW "opleiding-vernoemde" PDF's
-blijken bij tekst-extractie **landelijke kwalificatiedossier-profielen** ("Profiel van
-kwalificatiedossier: Pedagogisch Werk 23285 » Onderwijsassistent 25698 / Pedagogisch medewerker
-kinderopvang 25696 / Gespecialiseerd pedagogisch medewerker", Penvoerder Sectorkamer), **geen**
-Deltion-studiegidsen — en er zit **geen** bestand met "studiegids" in de naam in de PW-map. PW heeft
-dus **geen geleverde studiegids/OER**. Dat valt onder Ed's "geen OER → antwoorden op basis van de
-aanwezige documenten", niet onder de VP-behandeling. GPM (25697) / OA (25698) als documenten-only
-opleidingen is een aparte beslissing (documenten vereisen nu een OER-anker); eerst met Ed bespreken.
-Scope `deltion` is daarom **niet** uitgebreid met 25697/25698 in deze pass.
+**PW = af en live als documents-only opleidingen (besluit Ed 15-12).** Alle drie de PW
+"opleiding-vernoemde" PDF's blijken bij tekst-extractie **landelijke kwalificatiedossier-profielen**
+("Profiel van kwalificatiedossier: Pedagogisch Werk 23285 » Onderwijsassistent 25698 / Pedagogisch
+medewerker kinderopvang 25696 / Gespecialiseerd pedagogisch medewerker", Penvoerder Sectorkamer),
+**geen** Deltion-studiegidsen — en er zit **geen** bestand met "studiegids" in de naam in de PW-map.
+PW heeft dus **geen geleverde studiegids/OER**. Ed koos: GPM (25697) en OA (25698) als **aparte
+documents-only opleidingen** — beantwoord op basis van de aanwezige documenten + het landelijke KD,
+zonder verzonnen OER.
+
+Uitgevoerd via herbruikbare bouwsteen `scripts/maak_documenten_only_opleiding.py` (idempotent,
+`--dry-run`): een OER-*anker* met een **niet-bestaand** bestandspad (lege OER-tekst → KD-fallback →
+de chat toont de "geen leesbare OER"-melding en antwoordt op KD + documenten; géén nep-OER-bestand),
+kerntaken uit het landelijke KD (11), en de dossier-documenten **additief gekopieerd** onder de nieuwe
+crebo (volledige-rij-kopie, neemt `geindexeerd`/`gereviewd` over; crebo/leerweg=''/cohort overschreven).
+Resultaat op prod: 25697 + 25698 kiesbaar onder Deltion BOL 2026, elk 9 documenten in context (eigen
+globale onderwijsplanning + gedeelde niveau-4-docs: examenplan(+keuzedelen), keuzedelengids, 2× BPV +
+3 instellingsbreed), **geen** kruis-lek tussen GPM/OA, **geen** verzonnen OER-citatie. PW-docenten
+gekoppeld aan 25697 + 25698. Scope `deltion` += 25697, 25698.
 
 **Label-polish open.** De bron toont nu nog "OER …" (de bron-`titel` in `bron_catalogus`), niet
 "Studiegids …". De studiegids-tekst zelf begint met "# Studiegids Mbo-Verpleegkundige …", dus de
@@ -124,9 +133,9 @@ vraagt plumbing (kolom/brontype → loader → `OerInvoer` → `_kop_oer`/bron-t
 uitgesteld (kosten/risico vlak voor de test).
 
 ## Open / later (niet in deze pass)
-- **PW-beslissing** (hierboven): documenten-only opleidingen voor GPM/OA, of PW bij het bestaande
-  23285-anker laten.
-- **Label-polish** (hierboven): per-OER brontype zodat de kop/citatie "Studiegids" leest.
+- **Nieuwe PW-documenten in de inbox** (globale onderwijsplanning, BPV-gidsen, beroepsbeschrijvingen
+  van 15-12) zijn **nog niet geïngest**; de documents-only opleidingen gebruiken nu de al-geïngeste
+  dossier-documenten. Verse levering → `ingest_bronmateriaal.py` + opnieuw `maak_documenten_only…`.
 - Curio 27139/27140 (Allround + Leidinggevende facilitaire dienstverlening): geen OER én geen KD →
   buiten scope tot er een levering is.
 - Een mismatch-detector (oud-cohort-OER vs nieuwere levering) als los vangnet, bovenop het
