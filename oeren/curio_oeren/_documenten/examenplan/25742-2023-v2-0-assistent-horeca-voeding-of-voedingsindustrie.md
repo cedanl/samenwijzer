@@ -1,4 +1,4 @@
-# Examenplan Assistent horeca, voeding of voedingsindustrie (25742) cohort 2023
+# Examenplan Assistent horeca, voeding of voedingsindustrie (25742) cohort 2023 v2.0
 
 Bronbestand: Assistent horeca, voeding of voedingsindustrie-25742-2023 v2.0.pdf
 

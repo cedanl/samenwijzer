@@ -1,4 +1,4 @@
-# Examenplan Leidinggevende facilitaire dienstverlening (27140) cohort 2026
+# Examenplan Leidinggevende facilitaire dienstverlening (27140) cohort 2026 v2.0
 
 Bronbestand: Leidinggevende facilitaire dienstverlening-27140-2026 v2.0.pdf
 
