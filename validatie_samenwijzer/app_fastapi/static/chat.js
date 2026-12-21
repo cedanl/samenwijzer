@@ -28,6 +28,21 @@ function inline(s) {
 function normaliseerBlockquotes(md) {
   return md.replace(/([^\n])(> \u26a0)/g, "$1\n\n$2");
 }
+/* Markdown-tabel: gedeelde celparser + tabel-HTML, gebruikt op topniveau én binnen een
+   citaat-blockquote (zodat een platgeslagen OER-tabel leesbaar in het gele citaatblok komt). */
+function _tabelCellen(r) { return r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()); }
+function _isTabelKop(regels, k) {
+  return k + 1 < regels.length
+    && /^\s*\|.*\|\s*$/.test(regels[k])
+    && /^\s*\|?[-:\s|]+\|?\s*$/.test(regels[k + 1]);
+}
+function _tabelHtml(kop, datarijen) {
+  const head = _tabelCellen(kop).map((c) => `<th>${inline(c)}</th>`).join("");
+  const body = datarijen
+    .map((r) => "<tr>" + _tabelCellen(r).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>")
+    .join("");
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
 function renderMarkdown(md) {
   // Vangnet: de bronnenmarker hoort server-side gestript te zijn; nooit tonen als hij toch doorkomt.
   const lines = normaliseerBlockquotes(md).replace(/\r/g, "").split("\n")
@@ -37,14 +52,11 @@ function renderMarkdown(md) {
   const flush = () => { if (para.length) { html += `<p>${inline(para.join(" "))}</p>`; para.length = 0; } };
   while (i < lines.length) {
     const line = lines[i];
-    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?[-:\s|]+\|?\s*$/.test(lines[i + 1])) {
+    if (_isTabelKop(lines, i)) {
       flush();
-      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      const head = cells(line); i += 2; let rows = "";
-      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
-        rows += "<tr>" + cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>"; i++;
-      }
-      html += `<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+      const kop = lines[i]; i += 2; const datarijen = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { datarijen.push(lines[i]); i++; }
+      html += _tabelHtml(kop, datarijen);
       continue;
     }
     if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { flush(); html += "<hr>"; i++; continue; }
@@ -53,17 +65,25 @@ function renderMarkdown(md) {
     if (/^\s*>\s?/.test(line)) {
       flush(); const q = [];
       while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
-      let tekst = q.join(" ");
       /* Bron-opmaak: alleen een met [[OER]] gemarkeerd citaat krijgt de OER-opmaak; de
          waarschuwings-blockquote (⚠) houdt zijn eigen stijl; al het andere (KD, regeling) valt
-         terug op de neutrale niet-OER-opmaak. Tijdens het streamen arriveert [[OER]] in stukjes
-         ("[[", "OER", "]]"); een echt citaat opent met '"', dus een leidende '[' kan alleen (een
-         deel van) de tag zijn. We behandelen elk begin-prefix van [[OER]] als de tag en strippen
-         het meteen, zodat er nooit een kale '[' in beeld flikkert. */
+         terug op de neutrale niet-OER-opmaak. Klasse + tag worden op de EERSTE regel bepaald, zodat
+         een tabel op de volgende regels de tag-strip overleeft. Tijdens het streamen arriveert
+         [[OER]] in stukjes ("[[", "OER", "]]"); een echt citaat opent met '"', dus een leidende '['
+         kan alleen (een deel van) de tag zijn. We strippen elk begin-prefix meteen, zodat er nooit
+         een kale '[' in beeld flikkert. */
       let klasse = "cite-overig";
-      if (/^\s*⚠/.test(tekst)) { klasse = "cite-waarschuwing"; }
-      else if (/^\s*\[/.test(tekst)) { klasse = "cite-oer"; tekst = tekst.replace(/^\s*\[\[?(?:O(?:E(?:R(?:\]\]?)?)?)?)?\s*/, ""); }
-      html += `<blockquote class="${klasse}">${inline(tekst)}</blockquote>`; continue;
+      const eerste = q[0] || "";
+      if (/^\s*⚠/.test(eerste)) { klasse = "cite-waarschuwing"; }
+      else if (/^\s*\[/.test(eerste)) {
+        klasse = "cite-oer";
+        q[0] = eerste.replace(/^\s*\[\[?(?:O(?:E(?:R(?:\]\]?)?)?)?)?\s*/, "");
+      }
+      if (q.length && q[0].trim() === "") q.shift();  // tag stond op een eigen regel
+      /* Een platgeslagen OER-tabel staat als markdown-tabel binnen het citaat: render hem als
+         tabel i.p.v. de regels tot één platte regel te plakken. Anders: samenvoegen zoals altijd. */
+      const inhoud = _isTabelKop(q, 0) ? _tabelHtml(q[0], q.slice(2)) : inline(q.join(" "));
+      html += `<blockquote class="${klasse}">${inhoud}</blockquote>`; continue;
     }
     if (/^\s*[-*+]\s+/.test(line)) {
       flush(); let items = "";

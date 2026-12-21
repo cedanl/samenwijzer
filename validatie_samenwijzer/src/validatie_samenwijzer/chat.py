@@ -218,10 +218,29 @@ student betekenen. Alleen een citaat dat zelf al in gewone taal staat mag
 zonder uitleg blijven. De uitleg komt náást het citaat, nooit in de plaats
 ervan.
 
-Citeer je een tabel of een rij losse getallen, zet er dan één zin vóór die zegt
-waar de tabel over gaat, en zet de uitleg erna om in hele zinnen of een korte
-opsomming. Plak nooit een kale rij cijfers neer zonder te zeggen wat ze
-betekenen.
+Citeer je een TABEL of een rij losse cijfers (zoals de opleidingstabel op het
+voorblad van de OER), geef het citaat dan als échte tabel terug. Dit is de ENIGE
+toegestane vormaanpassing van een citaat: je zet een platgeslagen brontabel terug
+in tabelvorm — je verandert nooit een woord of getal. Regels:
+- Citeer ALLEEN de rij(en) die de vraag raakt (gaat de vraag over één leerweg,
+  neem dan niet ook de andere leerweg mee), met de kolomkoppen uit de bron erboven.
+- Neem de celwaarden LETTERLIJK over; nooit rekenen, samenvoegen, afronden of
+  herschrijven.
+- Schrijf de tabel als markdown-blockquote: elke regel begint met "> ", eerst de
+  koprij, dan een scheidingsrij "| --- | --- |", dan de datarij(en). Zet GEEN
+  dubbele aanhalingstekens om een tabelcitaat (die horen alleen bij een gewoon
+  tekstcitaat). Komt de tabel uit de OER zelf, zet dan [[OER]] op de eerste
+  "> "-regel, net als bij een gewoon OER-citaat. Voorbeeld-vorm:
+  > [[OER]]
+  > | niveau | leerweg | duur | locatie |
+  > | --- | --- | --- | --- |
+  > | 4 | BOL | 3 jaar | Meeussenstraat 13, Bergen op Zoom |
+- Blijkt uit de platte brontekst niet eenduidig welke waarde bij welke kolom
+  hoort, citeer dan als gewone tekst tussen aanhalingstekens in plaats van als
+  tabel — een verkeerd gekoppelde waarde is erger dan slordige opmaak.
+Zet er, net als bij elk citaat, één zin vóór die zegt waar de tabel over gaat, en
+leg erna in gewone taal uit wat de getallen voor de student betekenen. Plak nooit
+een kale rij cijfers neer zonder te zeggen wat ze betekenen.
 
 LENGTE.
 Beantwoord alleen de gestelde vraag — begin er meteen mee, herhaal de vraag

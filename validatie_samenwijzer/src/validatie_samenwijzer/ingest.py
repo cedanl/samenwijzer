@@ -311,32 +311,79 @@ def extraheer_tekst_md(pad: Path) -> str:
     return pad.read_text(encoding="utf-8", errors="replace")
 
 
-def converteer_naar_markdown(pad: Path) -> Path:
-    """Converteer een PDF naar Markdown via markitdown.
+# OCR-backend voor het scan-vangnet (alleen gebruikt als de PDF geen tekstlaag heeft).
+# tesseract: systeemdep (tesseract-ocr-nld), reproduceerbaar op elke machine. De benchmark
+# tesseract vs ocria-nano kan deze default nog wijzigen; ocria-nano staat alleen lokaal in
+# ~/.cache, dus niet hardcoden zonder dat die beschikbaarheid geborgd is.
+_OCR_BACKEND = "tesseract"
+# Onder deze drempel beschouwen we de vectortekst als afwezig (gescande PDF) en proberen OCR.
+_MIN_LITEPARSE_TEKENS = 100
 
-    Slaat het resultaat op als <stem>.md naast het bronbestand.
+
+def _liteparse_markdown(pad: Path, *, ocr: bool) -> str:
+    """Parse een PDF naar Markdown via liteparse en plak de pagina's aaneen.
+
+    liteparse is layout-/tabel-bewust: kruisjes-tabellen en voorbladen komen als echte
+    (HTML-)tabel terug i.p.v. platgeslagen losse cellen. ``ocr=False`` gebruikt alleen de
+    tekstlaag (snel, geen OCR-tekenfouten in woordelijke citaten); ``ocr=True`` is het
+    vangnet voor gescande PDF's zonder tekstlaag.
+    """
+    from liteparse import LiteParse
+
+    lp = LiteParse(
+        output_format="markdown",
+        ocr_enabled=ocr,
+        ocr_backend=_OCR_BACKEND if ocr else None,
+        ocr_language="nld" if ocr else None,
+        quiet=True,
+    )
+    try:
+        resultaat = lp.parse(str(pad))
+        delen = [
+            pagina.markdown
+            for i in range(1, resultaat.num_pages + 1)
+            if (pagina := resultaat.get_page(i)) and pagina.markdown
+        ]
+        return "\n\n".join(delen)
+    finally:
+        lp.close()
+
+
+def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
+    """Converteer een PDF naar Markdown via liteparse (layout-/tabel-bewust).
+
+    Slaat het resultaat op als <stem>.md naast het bronbestand. OCR staat uit voor
+    vectortekst (sneller, geen OCR-tekenfouten in citaten); bij een PDF zonder leesbare
+    tekstlaag (< ``_MIN_LITEPARSE_TEKENS``) volgt een OCR-herparse. Er wordt atomisch
+    geschreven (tmp + ``os.replace``) en de oude .md blijft staan tot de nieuwe geslaagd is.
 
     Args:
         pad: Pad naar het PDF-bestand.
+        force: Hergenereer ook als er al een .md ligt (voor de bulk-herverwerking); zonder
+            force wint een bestaande .md, zodat een gewone ingest niets opnieuw parset.
 
     Returns:
-        Pad naar het gegenereerde .md-bestand, of het originele pad bij mislukking
-        of als het geen PDF is.
+        Pad naar het .md-bestand, of het originele pad bij mislukking of als het geen PDF is.
     """
     if pad.suffix.lower() != ".pdf":
         return pad
     md_pad = pad.with_suffix(".md")
-    if md_pad.exists():
+    if md_pad.exists() and not force:
         return md_pad
     try:
-        from markitdown import MarkItDown
-
-        md = MarkItDown()
-        resultaat = md.convert(str(pad))
-        md_pad.write_text(resultaat.text_content, encoding="utf-8")
-        log.info("PDF geconverteerd naar Markdown: '%s'", md_pad.name)
+        tekst = _liteparse_markdown(pad, ocr=False)
+        if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
+            ocr_tekst = _liteparse_markdown(pad, ocr=True)
+            if len(ocr_tekst.strip()) > len(tekst.strip()):
+                tekst = ocr_tekst
+        if not tekst.strip():
+            raise ValueError("liteparse leverde lege tekst")
+        tmp_pad = md_pad.with_name(md_pad.name + ".tmp")
+        tmp_pad.write_text(tekst, encoding="utf-8")
+        os.replace(tmp_pad, md_pad)
+        log.info("PDF geconverteerd naar Markdown (liteparse): '%s'", md_pad.name)
     except Exception as e:
-        log.warning("Markitdown-conversie mislukt voor '%s': %s", pad.name, e)
+        log.warning("liteparse-conversie mislukt voor '%s': %s", pad.name, e)
         return pad
     return md_pad
 

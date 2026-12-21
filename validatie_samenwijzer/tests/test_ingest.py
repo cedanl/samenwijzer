@@ -1,4 +1,6 @@
 import sqlite3
+import sys
+import types
 
 import pytest
 
@@ -14,9 +16,117 @@ from validatie_samenwijzer.ingest import (
     _schoon_kd_naam,
     _verwerk_bestand,
     _verwerk_instelling_documenten,
+    converteer_naar_markdown,
     extraheer_kerntaken,
     parseer_bestandsnaam,
 )
+
+
+def _fake_liteparse(markdown_per_ocr, teller=None):
+    """Nep-`liteparse`-module voor sys.modules. ``markdown_per_ocr``: dict {ocr_enabled: md}
+    of een callable(ocr_enabled)->md. ``teller`` (optioneel): lijst waarin elke parse-aanroep
+    (ocr-waarde) wordt gelogd, om te checken dat er wél/niet opnieuw geparset is."""
+
+    class _Page:
+        def __init__(self, md):
+            self.markdown = md
+
+    class _Result:
+        def __init__(self, md):
+            self._md = md
+
+        @property
+        def num_pages(self):
+            return 1 if self._md else 0
+
+        def get_page(self, i):
+            return _Page(self._md) if i == 1 and self._md else None
+
+    class _LP:
+        def __init__(self, *, ocr_enabled=False, **kw):
+            self._ocr = ocr_enabled
+
+        def parse(self, path):
+            if teller is not None:
+                teller.append(self._ocr)
+            if callable(markdown_per_ocr):
+                md = markdown_per_ocr(self._ocr)
+            else:
+                md = markdown_per_ocr.get(self._ocr, "")
+            return _Result(md)
+
+        def close(self):
+            pass
+
+    return types.SimpleNamespace(LiteParse=_LP)
+
+
+def test_converteer_niet_pdf_geeft_pad_ongewijzigd(tmp_path):
+    md = tmp_path / "doc.md"
+    md.write_text("al markdown", encoding="utf-8")
+    assert converteer_naar_markdown(md) == md
+
+
+def test_converteer_schrijft_liteparse_markdown(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    fake = _fake_liteparse({False: "# Titel\n\n<table></table>"})
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf)
+    assert uit == tmp_path / "27065.md"
+    assert uit.read_text(encoding="utf-8").startswith("# Titel")
+
+
+def test_converteer_hergebruikt_bestaande_md_zonder_force(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud", encoding="utf-8")
+    teller: list[bool] = []
+    monkeypatch.setitem(sys.modules, "liteparse", _fake_liteparse({False: "NIEUW"}, teller))
+    uit = converteer_naar_markdown(pdf)
+    assert uit == md
+    assert md.read_text(encoding="utf-8") == "OUDE inhoud"  # niet overschreven
+    assert teller == []  # liteparse niet aangeroepen
+
+
+def test_converteer_force_overschrijft_bestaande_md(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud van markitdown", encoding="utf-8")
+    fake = _fake_liteparse({False: "NIEUWE liteparse-inhoud"})
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit == md
+    assert md.read_text(encoding="utf-8") == "NIEUWE liteparse-inhoud"
+
+
+def test_converteer_val_terug_op_ocr_bij_lege_vectortekst(tmp_path, monkeypatch):
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    teller: list[bool] = []
+    # Vectortekst (ocr uit) leeg → OCR-vangnet levert tekst.
+    fake = _fake_liteparse({False: "  ", True: "Tekst uit OCR-scan die lang genoeg is."}, teller)
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit.read_text(encoding="utf-8").startswith("Tekst uit OCR")
+    assert teller == [False, True]  # eerst zonder, toen met OCR
+
+
+def test_converteer_mislukt_geeft_pdf_terug_en_behoudt_oude_md(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud blijft", encoding="utf-8")
+
+    def _kapot(_ocr):
+        raise RuntimeError("liteparse crasht")
+
+    monkeypatch.setitem(sys.modules, "liteparse", _fake_liteparse(_kapot))
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit == pdf  # val terug op PDF (pdfplumber in extraheer_tekst)
+    assert md.read_text(encoding="utf-8") == "OUDE inhoud blijft"  # oude md onaangetast
 
 
 @pytest.fixture
