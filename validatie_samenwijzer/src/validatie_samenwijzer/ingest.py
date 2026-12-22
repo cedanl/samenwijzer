@@ -655,6 +655,44 @@ def _verwerk_instelling_documenten(
         log.info("Instellingsbron '%s' geïndexeerd voor %s.", soort, inst["display_naam"])
 
 
+def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
+    """Herparse de PDF's van de opgegeven instellingen naar .md via liteparse (force=True).
+
+    Alléén markdown-conversie, GEEN database-mutaties: de chat leest de .md runtime via
+    ``bron_catalogus``, en de tabel zit niet in de DB. Een betere tabel-parse vereist dus geen
+    her-indexatie, en we laten ``validatie.db`` (de sftp-re-seedbron) en de geforceerde
+    vg-varianten (27052/27060) met rust. Loopt zowel de crebo-OER's als de
+    instellingsdocumenten (``_instelling/``) af.
+
+    Args:
+        namen: Instellings-keys (zoals in ``instellingen.alle()``); valt terug op de mapnaam.
+        oeren_pad: Root met de ``<instelling>_oeren``-mappen.
+
+    Returns:
+        ``(aantal_herschreven, aantal_pdfs_gezien)``.
+    """
+    herschreven = 0
+    gezien = 0
+    for naam in namen:
+        map_naam = _MAP_NAAM.get(naam, naam)
+        basis = oeren_pad / map_naam
+        if not basis.exists():
+            log.warning("Map '%s' niet gevonden.", basis)
+            continue
+        pdfs = [p for p in basis.iterdir() if p.suffix.lower() == ".pdf"]
+        submap = basis / _INSTELLING_SUBMAP
+        if submap.exists():
+            pdfs += [p for p in submap.iterdir() if p.suffix.lower() == ".pdf"]
+        for pdf in sorted(pdfs):
+            gezien += 1
+            resultaat = converteer_naar_markdown(pdf, force=True)
+            if resultaat.suffix.lower() == ".md":
+                herschreven += 1
+            else:
+                log.warning("Herparse mislukt (oude .md behouden): '%s'", pdf.name)
+    return herschreven, gezien
+
+
 def main() -> None:
     """CLI-entrypoint voor de OER-ingestie pipeline (--instelling, --bestand, --alles)."""
     import argparse
@@ -678,10 +716,27 @@ def main() -> None:
     parser.add_argument(
         "--reset", action="store_true", help="Herindexeer ook al-geïndexeerde OER's"
     )
+    parser.add_argument(
+        "--herparse-md",
+        action="store_true",
+        help="Herparse alleen de PDF's naar .md via liteparse (force), zonder DB-mutaties. "
+        "Vereist --instelling of --alles.",
+    )
     args = parser.parse_args()
 
     db_path = Path(os.environ.get("DB_PATH", "data/validatie.db"))
     oeren_pad = Path(os.environ.get("OEREN_PAD", "oeren"))
+
+    if args.herparse_md:
+        if args.alles:
+            namen = list(_INSTELLINGEN)
+        elif args.instelling:
+            namen = [args.instelling]
+        else:
+            parser.error("--herparse-md vereist --instelling of --alles")
+        herschreven, gezien = herparse_markdown(namen, oeren_pad)
+        log.info("Herparse-md klaar: %d/%d PDF's herschreven naar .md.", herschreven, gezien)
+        return
 
     db_path.parent.mkdir(parents=True, exist_ok=True)
 

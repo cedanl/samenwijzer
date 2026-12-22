@@ -505,3 +505,81 @@ def test_verwerk_bestand_slaat_content_hash_op(conn, tmp_path, monkeypatch):
 
     rij = conn.execute("SELECT content_hash FROM oer_documenten WHERE crebo='25180'").fetchone()
     assert rij["content_hash"] == bereken_content_hash(tekst)
+
+
+def test_herparse_markdown_forceert_en_dekt_instellingsdocumenten(tmp_path, monkeypatch):
+    """md-only herparse roept converteer met force=True aan voor élke PDF (OER + _instelling),
+    herschrijft een bestaande .md en raakt de database niet aan."""
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    (basis / "_instelling").mkdir(parents=True)
+    oer_pdf = basis / "27065_oer_00_2026_vg_bol-bbl_x.pdf"
+    oer_pdf.write_bytes(b"%PDF-1.4 nep")
+    oer_pdf.with_suffix(".md").write_text("OUDE platgeslagen tabel", encoding="utf-8")
+    reg_pdf = basis / "_instelling" / "examenreglement.pdf"
+    reg_pdf.write_bytes(b"%PDF-1.4 nep")
+
+    calls: list[tuple[str, bool]] = []
+
+    def _fake_converteer(pad, *, force=False):
+        calls.append((pad.name, force))
+        md = pad.with_suffix(".md")
+        md.write_text("NIEUW <table></table>", encoding="utf-8")
+        return md
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", _fake_converteer)
+
+    herschreven, gezien = ingest.herparse_markdown(["curio_oeren"], tmp_path)
+
+    assert gezien == 2
+    assert herschreven == 2
+    assert all(force is True for _, force in calls)
+    assert {naam for naam, _ in calls} == {
+        "27065_oer_00_2026_vg_bol-bbl_x.pdf",
+        "examenreglement.pdf",
+    }
+    assert oer_pdf.with_suffix(".md").read_text(encoding="utf-8") == "NIEUW <table></table>"
+
+
+def test_herparse_markdown_telt_mislukte_conversie_niet_als_herschreven(tmp_path, monkeypatch):
+    """Bij een mislukte conversie (PDF-pad terug) blijft de oude .md staan en telt 'gezien'
+    wel maar 'herschreven' niet."""
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    basis.mkdir(parents=True)
+    pdf = basis / "27065_oer_00_2026_vg_bol-bbl_x.pdf"
+    pdf.write_bytes(b"%PDF-1.4 nep")
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", lambda pad, *, force=False: pad)
+
+    herschreven, gezien = ingest.herparse_markdown(["curio_oeren"], tmp_path)
+
+    assert gezien == 1
+    assert herschreven == 0
+
+
+def test_cli_herparse_md_raakt_db_niet(tmp_path, monkeypatch):
+    """De CLI-vlag --herparse-md draait de md-conversie zonder de database te openen."""
+    from validatie_samenwijzer import ingest
+
+    aangeroepen: dict = {}
+
+    def _fake_herparse(namen, oeren_pad):
+        aangeroepen["namen"] = namen
+        aangeroepen["pad"] = oeren_pad
+        return (0, 0)
+
+    monkeypatch.setattr(ingest, "herparse_markdown", _fake_herparse)
+
+    def _boom(*a, **k):
+        raise AssertionError("DB mag niet geopend worden tijdens --herparse-md")
+
+    monkeypatch.setattr("validatie_samenwijzer.db.get_connection", _boom)
+    monkeypatch.setenv("OEREN_PAD", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["ingest", "--herparse-md", "--instelling", "curio"])
+
+    ingest.main()
+
+    assert aangeroepen["namen"] == ["curio"]

@@ -128,7 +128,10 @@ re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WAC
   alleen `app.css`/`app.js`/`chat.js` herstart de app of hard-refresh.
 - **liteparse-conversie** is best-effort en atomisch (`<stem>.md.tmp` → `os.replace`); bij falen
   geeft `converteer_naar_markdown` het originele PDF-pad terug en blijft een bestaande `.md` staan.
-  Zonder `force` wint een bestaande `.md`, zodat een gewone ingest niets opnieuw parset.
+  Zonder `force` wint een bestaande `.md`, zodat een gewone ingest niets opnieuw parset. Om
+  bestaande `.md`'s tóch opnieuw te parsen (bv. na een liteparse-verbetering voor tabellen):
+  `ingest --herparse-md --instelling <key>` (of `--alles`) — alléén md-conversie met `force=True`,
+  geen DB-mutaties, dus zonder `--reset` en zonder de geforceerde vg-varianten (27052/27060) te raken.
 - **Hangende chat-stream** (2026-10-29: proces zat vast vóór de Anthropic-call, zonder timeout):
   `/api/chat` stuurt bij stilte elke 15s een `ping`-event (Fly-proxy kapt ~60s stilte) en breekt na
   `CHAT_MAX_SECONDEN` (default 90) af met `error: timeout` + stack van de hangende thread in het log.
