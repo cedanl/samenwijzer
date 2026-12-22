@@ -1,4 +1,6 @@
 import sqlite3
+import sys
+import types
 
 import pytest
 
@@ -14,9 +16,117 @@ from validatie_samenwijzer.ingest import (
     _schoon_kd_naam,
     _verwerk_bestand,
     _verwerk_instelling_documenten,
+    converteer_naar_markdown,
     extraheer_kerntaken,
     parseer_bestandsnaam,
 )
+
+
+def _fake_liteparse(markdown_per_ocr, teller=None):
+    """Nep-`liteparse`-module voor sys.modules. ``markdown_per_ocr``: dict {ocr_enabled: md}
+    of een callable(ocr_enabled)->md. ``teller`` (optioneel): lijst waarin elke parse-aanroep
+    (ocr-waarde) wordt gelogd, om te checken dat er wél/niet opnieuw geparset is."""
+
+    class _Page:
+        def __init__(self, md):
+            self.markdown = md
+
+    class _Result:
+        def __init__(self, md):
+            self._md = md
+
+        @property
+        def num_pages(self):
+            return 1 if self._md else 0
+
+        def get_page(self, i):
+            return _Page(self._md) if i == 1 and self._md else None
+
+    class _LP:
+        def __init__(self, *, ocr_enabled=False, **kw):
+            self._ocr = ocr_enabled
+
+        def parse(self, path):
+            if teller is not None:
+                teller.append(self._ocr)
+            if callable(markdown_per_ocr):
+                md = markdown_per_ocr(self._ocr)
+            else:
+                md = markdown_per_ocr.get(self._ocr, "")
+            return _Result(md)
+
+        def close(self):
+            pass
+
+    return types.SimpleNamespace(LiteParse=_LP)
+
+
+def test_converteer_niet_pdf_geeft_pad_ongewijzigd(tmp_path):
+    md = tmp_path / "doc.md"
+    md.write_text("al markdown", encoding="utf-8")
+    assert converteer_naar_markdown(md) == md
+
+
+def test_converteer_schrijft_liteparse_markdown(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    fake = _fake_liteparse({False: "# Titel\n\n<table></table>"})
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf)
+    assert uit == tmp_path / "27065.md"
+    assert uit.read_text(encoding="utf-8").startswith("# Titel")
+
+
+def test_converteer_hergebruikt_bestaande_md_zonder_force(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud", encoding="utf-8")
+    teller: list[bool] = []
+    monkeypatch.setitem(sys.modules, "liteparse", _fake_liteparse({False: "NIEUW"}, teller))
+    uit = converteer_naar_markdown(pdf)
+    assert uit == md
+    assert md.read_text(encoding="utf-8") == "OUDE inhoud"  # niet overschreven
+    assert teller == []  # liteparse niet aangeroepen
+
+
+def test_converteer_force_overschrijft_bestaande_md(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud van markitdown", encoding="utf-8")
+    fake = _fake_liteparse({False: "NIEUWE liteparse-inhoud"})
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit == md
+    assert md.read_text(encoding="utf-8") == "NIEUWE liteparse-inhoud"
+
+
+def test_converteer_val_terug_op_ocr_bij_lege_vectortekst(tmp_path, monkeypatch):
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    teller: list[bool] = []
+    # Vectortekst (ocr uit) leeg → OCR-vangnet levert tekst.
+    fake = _fake_liteparse({False: "  ", True: "Tekst uit OCR-scan die lang genoeg is."}, teller)
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit.read_text(encoding="utf-8").startswith("Tekst uit OCR")
+    assert teller == [False, True]  # eerst zonder, toen met OCR
+
+
+def test_converteer_mislukt_geeft_pdf_terug_en_behoudt_oude_md(tmp_path, monkeypatch):
+    pdf = tmp_path / "27065.pdf"
+    pdf.write_bytes(b"%PDF-1.4 dummy")
+    md = tmp_path / "27065.md"
+    md.write_text("OUDE inhoud blijft", encoding="utf-8")
+
+    def _kapot(_ocr):
+        raise RuntimeError("liteparse crasht")
+
+    monkeypatch.setitem(sys.modules, "liteparse", _fake_liteparse(_kapot))
+    uit = converteer_naar_markdown(pdf, force=True)
+    assert uit == pdf  # val terug op PDF (pdfplumber in extraheer_tekst)
+    assert md.read_text(encoding="utf-8") == "OUDE inhoud blijft"  # oude md onaangetast
 
 
 @pytest.fixture
@@ -395,3 +505,81 @@ def test_verwerk_bestand_slaat_content_hash_op(conn, tmp_path, monkeypatch):
 
     rij = conn.execute("SELECT content_hash FROM oer_documenten WHERE crebo='25180'").fetchone()
     assert rij["content_hash"] == bereken_content_hash(tekst)
+
+
+def test_herparse_markdown_forceert_en_dekt_instellingsdocumenten(tmp_path, monkeypatch):
+    """md-only herparse roept converteer met force=True aan voor élke PDF (OER + _instelling),
+    herschrijft een bestaande .md en raakt de database niet aan."""
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    (basis / "_instelling").mkdir(parents=True)
+    oer_pdf = basis / "27065_oer_00_2026_vg_bol-bbl_x.pdf"
+    oer_pdf.write_bytes(b"%PDF-1.4 nep")
+    oer_pdf.with_suffix(".md").write_text("OUDE platgeslagen tabel", encoding="utf-8")
+    reg_pdf = basis / "_instelling" / "examenreglement.pdf"
+    reg_pdf.write_bytes(b"%PDF-1.4 nep")
+
+    calls: list[tuple[str, bool]] = []
+
+    def _fake_converteer(pad, *, force=False):
+        calls.append((pad.name, force))
+        md = pad.with_suffix(".md")
+        md.write_text("NIEUW <table></table>", encoding="utf-8")
+        return md
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", _fake_converteer)
+
+    herschreven, gezien = ingest.herparse_markdown(["curio_oeren"], tmp_path)
+
+    assert gezien == 2
+    assert herschreven == 2
+    assert all(force is True for _, force in calls)
+    assert {naam for naam, _ in calls} == {
+        "27065_oer_00_2026_vg_bol-bbl_x.pdf",
+        "examenreglement.pdf",
+    }
+    assert oer_pdf.with_suffix(".md").read_text(encoding="utf-8") == "NIEUW <table></table>"
+
+
+def test_herparse_markdown_telt_mislukte_conversie_niet_als_herschreven(tmp_path, monkeypatch):
+    """Bij een mislukte conversie (PDF-pad terug) blijft de oude .md staan en telt 'gezien'
+    wel maar 'herschreven' niet."""
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    basis.mkdir(parents=True)
+    pdf = basis / "27065_oer_00_2026_vg_bol-bbl_x.pdf"
+    pdf.write_bytes(b"%PDF-1.4 nep")
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", lambda pad, *, force=False: pad)
+
+    herschreven, gezien = ingest.herparse_markdown(["curio_oeren"], tmp_path)
+
+    assert gezien == 1
+    assert herschreven == 0
+
+
+def test_cli_herparse_md_raakt_db_niet(tmp_path, monkeypatch):
+    """De CLI-vlag --herparse-md draait de md-conversie zonder de database te openen."""
+    from validatie_samenwijzer import ingest
+
+    aangeroepen: dict = {}
+
+    def _fake_herparse(namen, oeren_pad):
+        aangeroepen["namen"] = namen
+        aangeroepen["pad"] = oeren_pad
+        return (0, 0)
+
+    monkeypatch.setattr(ingest, "herparse_markdown", _fake_herparse)
+
+    def _boom(*a, **k):
+        raise AssertionError("DB mag niet geopend worden tijdens --herparse-md")
+
+    monkeypatch.setattr("validatie_samenwijzer.db.get_connection", _boom)
+    monkeypatch.setenv("OEREN_PAD", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["ingest", "--herparse-md", "--instelling", "curio"])
+
+    ingest.main()
+
+    assert aangeroepen["namen"] == ["curio"]

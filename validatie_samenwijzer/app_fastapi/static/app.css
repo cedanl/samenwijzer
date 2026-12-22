@@ -192,6 +192,10 @@ footer .fbrand { font-family: "Instrument Serif", Georgia, serif; font-size: 1.4
 .thread .bubble-a blockquote.cite-oer { background: var(--marker-was, rgba(255,216,77,.16)); border-left-color: var(--marker); }
 .thread .bubble-a blockquote.cite-overig { background: var(--paper-deep); border-left-color: var(--ink-soft); }
 .thread .bubble-a blockquote.cite-waarschuwing { font-family: inherit; font-style: normal; font-size: .95rem; box-shadow: none; }
+/* Platgeslagen OER-/regeling-tabel die als tabel binnen het citaatblok rendert: terug naar de
+   normale sans-opmaak (niet het cursieve serif-citaatfont) en mobiel horizontaal scrollbaar. */
+.thread .bubble-a blockquote:has(table) { overflow-x: auto; }
+.thread .bubble-a blockquote table { margin: 0; font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; font-style: normal; font-size: .92rem; }
 .thread .bubble-a a { color: var(--vermilion); border-bottom: 1px solid var(--marker); }
 
 /* ══ Vervolgvragen na een antwoord ═══════════════════════════════════════════ */

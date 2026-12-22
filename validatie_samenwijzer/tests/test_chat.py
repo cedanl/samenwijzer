@@ -254,6 +254,19 @@ def test_bouw_systeem_bevat_doelgroep_instructie_naast_citatieplicht():
     assert "verander een citaat NOOIT" in systeem
 
 
+def test_bouw_systeem_bevat_tabelcitaat_instructie():
+    """Een platgeslagen tabel wordt als échte tabel geciteerd: enige toegestane vormaanpassing,
+    alleen de relevante rij, letterlijke celwaarden, geen aanhalingstekens, terugval bij twijfel."""
+    # Witruimte normaliseren: de prompt breekt zinnen over regels af (regelafbreking + inspringing).
+    systeem = " ".join(_enkel("OER-tekst", "Kok", "Da Vinci").split())
+    assert "Dit is de ENIGE toegestane vormaanpassing van een citaat" in systeem
+    assert "Citeer ALLEEN de rij(en) die de vraag raakt" in systeem
+    assert "celwaarden LETTERLIJK over" in systeem
+    assert "Zet GEEN dubbele aanhalingstekens om een tabelcitaat" in systeem
+    # Terugvalregel: bij onduidelijke kolomtoewijzing als gewone tekst citeren.
+    assert "citeer dan als gewone tekst tussen aanhalingstekens in plaats van als tabel" in systeem
+
+
 def test_bouw_systeem_bevat_lengte_instructie_zonder_citatie_te_verzwakken():
     """Perf: kortere antwoorden mogen de citatieplicht niet verzwakken."""
     systeem = _enkel("OER-tekst", "Kok", "Da Vinci")

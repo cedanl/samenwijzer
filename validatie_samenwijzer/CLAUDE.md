@@ -57,7 +57,11 @@ Geen CI-gate voor dit subproject (root-`ci.yml` raakt de eigen `.venv` niet): dr
 `.env` in `validatie_samenwijzer/` (zie `.env.example`). `SESSION_SECRET` en `ALGEMEEN_WACHTWOORD` zijn
 fail-closed; lokaal over http is `COOKIE_HTTPS_ONLY=0` nodig; `BEHEER_ENABLED` alleen op dev-machines.
 Extra gelezen paden: `KWALDOSSIERS_PAD`, `SKILLS_PAD`, `OPLEIDINGSNAMEN_PAD`, `SESSIE_DB_PATH`.
-**Tesseract** is nodig voor ingest: `sudo apt install tesseract-ocr tesseract-ocr-nld`.
+Ingest converteert PDF's via **liteparse** (layout-/tabel-bewust) naar `<stem>.md`. OCR is alleen
+het vangnet voor gescande PDF's zonder tekstlaag; backend is **tesseract** (`sudo apt install
+tesseract-ocr tesseract-ocr-nld`). `lit models pull ocria-nano` geeft een betere leesvolgorde op
+scans maar valt onder een RAIL-M-licentie met gebruiksrestricties — niet als prod-default zonder
+die afweging.
 
 Deploy-commando: root-`CLAUDE.md`. `validatie.db` en `data/skills` zitten **in het image** — na re-ingest of
 re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WACHTWOORD`, `ANTHROPIC_API_KEY`.
@@ -122,7 +126,12 @@ re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WAC
   `ingest --alles` kan dat terugdraaien.
 - **Static-asset-cache**: `static_url()` berekent `?v=<mtime>` eenmalig bij opstart; na een edit aan
   alleen `app.css`/`app.js`/`chat.js` herstart de app of hard-refresh.
-- **Markitdown-conversie** is best-effort; bij falen blijft alleen pdfplumber over (geen tabellen).
+- **liteparse-conversie** is best-effort en atomisch (`<stem>.md.tmp` → `os.replace`); bij falen
+  geeft `converteer_naar_markdown` het originele PDF-pad terug en blijft een bestaande `.md` staan.
+  Zonder `force` wint een bestaande `.md`, zodat een gewone ingest niets opnieuw parset. Om
+  bestaande `.md`'s tóch opnieuw te parsen (bv. na een liteparse-verbetering voor tabellen):
+  `ingest --herparse-md --instelling <key>` (of `--alles`) — alléén md-conversie met `force=True`,
+  geen DB-mutaties, dus zonder `--reset` en zonder de geforceerde vg-varianten (27052/27060) te raken.
 - **Hangende chat-stream** (2026-10-29: proces zat vast vóór de Anthropic-call, zonder timeout):
   `/api/chat` stuurt bij stilte elke 15s een `ping`-event (Fly-proxy kapt ~60s stilte) en breekt na
   `CHAT_MAX_SECONDEN` (default 90) af met `error: timeout` + stack van de hangende thread in het log.
