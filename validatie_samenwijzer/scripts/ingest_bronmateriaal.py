@@ -744,11 +744,11 @@ def docx_naar_markdown(pad: Path) -> str:
     return "\n\n".join(uit)
 
 
-def pdf_naar_markdown(pad: Path) -> str:
+def pdf_naar_markdown(pad: Path, afbeeldingen: bool = False) -> str:
     """PDF → markdown via de gedeelde liteparse-converter; pdfplumber/OCR als vangnet."""
     from validatie_samenwijzer.ingest import pdf_naar_tekst
 
-    tekst = pdf_naar_tekst(pad)
+    tekst = pdf_naar_tekst(pad, afbeeldingen=afbeeldingen)
     if len(tekst.strip()) < _OCR_DREMPEL:
         log.info(
             "liteparse leverde te weinig tekst voor '%s'; terugval op pdfplumber/OCR", pad.name
@@ -757,11 +757,17 @@ def pdf_naar_markdown(pad: Path) -> str:
     return tekst
 
 
-def _pdf_met_timeout(pad: Path, timeout: int) -> str:
+def _pdf_met_timeout(pad: Path, timeout: int, afbeeldingen: bool = False) -> str:
     """Converteer een PDF in een kindproces zodat een te trage conversie hard gestopt kan worden."""
     try:
         res = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "--converteer-pdf", str(pad)],
+            [
+                sys.executable,
+                str(Path(__file__).resolve()),
+                "--converteer-pdf",
+                str(pad),
+                *(["--met-afbeeldingen"] if afbeeldingen else []),
+            ],
             capture_output=True,
             timeout=timeout,
             check=False,
@@ -774,11 +780,11 @@ def _pdf_met_timeout(pad: Path, timeout: int) -> str:
     return res.stdout.decode("utf-8")
 
 
-def converteer(pad: Path, timeout: int = _PDF_TIMEOUT_S) -> str:
+def converteer(pad: Path, timeout: int = _PDF_TIMEOUT_S, afbeeldingen: bool = False) -> str:
     """Converteer een bronbestand naar markdown (op extensie)."""
     suffix = pad.suffix.lower()
     if suffix == ".pdf":
-        return _pdf_met_timeout(pad, timeout)
+        return _pdf_met_timeout(pad, timeout, afbeeldingen)
     if suffix in {".xlsx", ".xlsm"}:
         return xlsx_naar_markdown(pad)
     if suffix == ".docx":
@@ -872,6 +878,7 @@ def verwerk_instelling(
     workers: int,
     timeout: int,
     alleen_md: bool = False,
+    afbeeldingen: bool = False,
 ) -> list[Item]:
     """Classificeer, converteer, schrijf `.md` + manifest en registreer. Geeft alle items terug."""
     map_naam = _MAP_NAAM[naam]
@@ -888,7 +895,7 @@ def verwerk_instelling(
 
     def werk(item: Item) -> tuple[Item, str | Exception]:
         try:
-            return item, converteer(bron_map / item.bestand, timeout)
+            return item, converteer(bron_map / item.bestand, timeout, afbeeldingen)
         except Exception as e:  # noqa: BLE001 — per bestand loggen en door
             return item, e
 
@@ -983,11 +990,18 @@ def main() -> None:
     )
     parser.add_argument("--workers", type=int, default=4, help="Parallelle conversies (default 4)")
     parser.add_argument("--timeout", type=int, default=_PDF_TIMEOUT_S, help="Seconden per PDF")
+    parser.add_argument(
+        "--met-afbeeldingen",
+        action="store_true",
+        help="Transcribeer ook tekst/tabellen die als afbeelding in een PDF staan (vision-model)",
+    )
     parser.add_argument("--converteer-pdf", help=argparse.SUPPRESS)  # intern: kindproces
     args = parser.parse_args()
 
     if args.converteer_pdf:
-        sys.stdout.buffer.write(pdf_naar_markdown(Path(args.converteer_pdf)).encode("utf-8"))
+        sys.stdout.buffer.write(
+            pdf_naar_markdown(Path(args.converteer_pdf), args.met_afbeeldingen).encode("utf-8")
+        )
         return
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -1012,6 +1026,7 @@ def main() -> None:
             workers=args.workers,
             timeout=args.timeout,
             alleen_md=args.alleen_md,
+            afbeeldingen=args.met_afbeeldingen,
         )
         for naam in namen
     }

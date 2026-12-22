@@ -39,3 +39,42 @@ def _reset_default_client() -> None:
     """Reset de gecachete default-client. Bedoeld voor test-isolatie."""
     global _default_client
     _default_client = None
+
+
+_TRANSCRIPTIE_PROMPT = (
+    "Dit plaatje komt uit een OER of studiegids van een mbo-school. Transcribeer alle tekst en "
+    "tabellen in het plaatje woordelijk en volledig, zonder iets te interpreteren, samen te "
+    "vatten of aan te vullen. Geef een tabel als markdown-pipetabel (met koprij), andere tekst "
+    "als gewone regels. Gebruik geen HTML (dus geen <br>): staan er meerdere regels in een "
+    "tabelcel, scheid ze dan met ' / '. Bevat het plaatje geen tekst of tabel (foto, logo, "
+    "decoratie), antwoord dan alleen met het woord GEEN. Geef uitsluitend de transcriptie: geen "
+    "inleiding, uitleg, opmerking of verbeterde tweede versie, en elke tabel precies één keer, "
+    "in één keer goed."
+)
+
+
+def transcribeer_afbeelding(png: bytes, client: anthropic.Anthropic | None = None) -> str:
+    """Transcribeer tekst/tabellen uit een plaatje met een vision-model (``GEEN`` bij decoratie)."""
+    import base64
+
+    antwoord = (client or _client()).messages.create(
+        model="claude-sonnet-5-5",
+        max_tokens=4000,
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/png",
+                            "data": base64.b64encode(png).decode(),
+                        },
+                    },
+                    {"type": "text", "text": _TRANSCRIPTIE_PROMPT},
+                ],
+            }
+        ],
+    )
+    return "".join(b.text for b in antwoord.content if b.type == "text")

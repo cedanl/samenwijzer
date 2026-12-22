@@ -137,7 +137,11 @@ re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WAC
   DB met rust. `--herparse-md --in-scope` beperkt zich tot crebo's uit `scope.py`; `--scan-tabellen`
   meldt tabellen waarvan de koprij in de eerste datarij is opgegaan (liteparse-beperking, niet via
   config te verhelpen). Meet na elke herbouw met scenario's tegen de bron-PDF, niet alleen op `<table>`.
-  liteparse plakt voetnootcijfers aan getallen (`18002`) — bekend restrisico (Rijn IJssel 5.3).
+  Tabellen die als *afbeelding* in een PDF staan (bv. de stage-urentabel in de Deltion-Stagegids)
+  zitten niet in de tekstlaag: `--met-afbeeldingen` (ook op `ingest_bronmateriaal.py`) laat een
+  vision-model (`_ai.transcribeer_afbeelding`, via `afbeelding_tekst.py`) die woordelijk
+  transcriberen en voegt ze als `## Tekst uit afbeeldingen (pagina N)` toe. Kost API-calls; alleen
+  bij (her)bouw van de `.md`, nooit tijdens chat.
 - **Hangende chat-stream** (2026-10-29: proces zat vast vóór de Anthropic-call, zonder timeout):
   `/api/chat` stuurt bij stilte elke 15s een `ping`-event (Fly-proxy kapt ~60s stilte) en breekt na
   `CHAT_MAX_SECONDEN` (default 90) af met `error: timeout` + stack van de hangende thread in het log.

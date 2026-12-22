@@ -349,21 +349,33 @@ def _liteparse_markdown(pad: Path, *, ocr: bool) -> str:
         lp.close()
 
 
-def pdf_naar_tekst(pad: Path) -> str:
+def _afbeeldingstekst(pad: Path) -> str:
+    """Transcriptie van tekst/tabellen die in de PDF als afbeelding staan (vision-model)."""
+    from validatie_samenwijzer._ai import transcribeer_afbeelding
+    from validatie_samenwijzer.afbeelding_tekst import tekst_uit_afbeeldingen
+
+    return tekst_uit_afbeeldingen(pad, transcribeer_afbeelding)
+
+
+def pdf_naar_tekst(pad: Path, *, afbeeldingen: bool = False) -> str:
     """PDF → markdown-tekst via liteparse; de enige PDF-converter van het project.
 
     Vectortekst zonder OCR (geen OCR-tekenfouten in woordelijke citaten); bij een PDF zonder
     leesbare tekstlaag (< ``_MIN_LITEPARSE_TEKENS``) volgt een OCR-herparse en wint de langste.
+    Met ``afbeeldingen=True`` wordt tekst die alleen als afbeelding in de PDF staat (bv. een als
+    plaatje ingevoegde tabel) door een vision-model getranscribeerd en achteraan toegevoegd.
     """
     tekst = _liteparse_markdown(pad, ocr=False)
     if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
         ocr_tekst = _liteparse_markdown(pad, ocr=True)
         if len(ocr_tekst.strip()) > len(tekst.strip()):
             tekst = ocr_tekst
+    if afbeeldingen:
+        tekst += _afbeeldingstekst(pad)
     return tekst
 
 
-def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
+def converteer_naar_markdown(pad: Path, *, force: bool = False, afbeeldingen: bool = False) -> Path:
     """Converteer een PDF naar Markdown via liteparse (layout-/tabel-bewust).
 
     Slaat het resultaat op als <stem>.md naast het bronbestand. OCR staat uit voor
@@ -385,7 +397,7 @@ def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
     if md_pad.exists() and not force:
         return md_pad
     try:
-        tekst = pdf_naar_tekst(pad)
+        tekst = pdf_naar_tekst(pad, afbeeldingen=afbeeldingen)
         if not tekst.strip():
             raise ValueError("liteparse leverde lege tekst")
         tmp_pad = md_pad.with_name(md_pad.name + ".tmp")
@@ -720,6 +732,7 @@ def herparse_markdown(
     namen: list[str],
     oeren_pad: Path,
     crebos: dict[str, frozenset[str]] | None = None,
+    afbeeldingen: bool = False,
 ) -> tuple[int, int]:
     """Herparse de PDF's van de opgegeven instellingen naar .md via liteparse (force=True).
 
@@ -732,6 +745,7 @@ def herparse_markdown(
     Args:
         namen: Instellings-keys (zoals in ``instellingen.alle()``); valt terug op de mapnaam.
         oeren_pad: Root met de ``<instelling>_oeren``-mappen.
+        afbeeldingen: Transcribeer ook tekst/tabellen die als afbeelding in de PDF staan.
         crebos: Optioneel per instelling de toegestane crebo's; een crebo-OER daarbuiten wordt
             overgeslagen (instellingsdocumenten zijn crebo-loos en gaan altijd mee).
 
@@ -757,7 +771,7 @@ def herparse_markdown(
             pdfs += [p for p in submap.iterdir() if p.suffix.lower() == ".pdf"]
         for pdf in sorted(pdfs):
             gezien += 1
-            resultaat = converteer_naar_markdown(pdf, force=True)
+            resultaat = converteer_naar_markdown(pdf, force=True, afbeeldingen=afbeeldingen)
             if resultaat.suffix.lower() == ".md":
                 herschreven += 1
             else:
@@ -793,6 +807,12 @@ def main() -> None:
         action="store_true",
         help="Herparse alleen de PDF's naar .md via liteparse (force), zonder DB-mutaties. "
         "Vereist --instelling of --alles.",
+    )
+    parser.add_argument(
+        "--met-afbeeldingen",
+        action="store_true",
+        help="Met --herparse-md: transcribeer ook tekst/tabellen die als afbeelding in de PDF "
+        "staan (vision-model, kost API-calls).",
     )
     parser.add_argument(
         "--in-scope",
@@ -836,7 +856,7 @@ def main() -> None:
             from validatie_samenwijzer.scope import ZICHTBARE_OPLEIDINGEN
 
             crebos = dict(ZICHTBARE_OPLEIDINGEN)
-        herschreven, gezien = herparse_markdown(namen, oeren_pad, crebos)
+        herschreven, gezien = herparse_markdown(namen, oeren_pad, crebos, args.met_afbeeldingen)
         log.info("Herparse-md klaar: %d/%d PDF's herschreven naar .md.", herschreven, gezien)
         return
 

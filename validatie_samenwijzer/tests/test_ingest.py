@@ -522,7 +522,7 @@ def test_herparse_markdown_forceert_en_dekt_instellingsdocumenten(tmp_path, monk
 
     calls: list[tuple[str, bool]] = []
 
-    def _fake_converteer(pad, *, force=False):
+    def _fake_converteer(pad, *, force=False, afbeeldingen=False):
         calls.append((pad.name, force))
         md = pad.with_suffix(".md")
         md.write_text("NIEUW <table></table>", encoding="utf-8")
@@ -552,7 +552,9 @@ def test_herparse_markdown_telt_mislukte_conversie_niet_als_herschreven(tmp_path
     pdf = basis / "27065_oer_00_2026_vg_bol-bbl_x.pdf"
     pdf.write_bytes(b"%PDF-1.4 nep")
 
-    monkeypatch.setattr(ingest, "converteer_naar_markdown", lambda pad, *, force=False: pad)
+    monkeypatch.setattr(
+        ingest, "converteer_naar_markdown", lambda pad, *, force=False, afbeeldingen=False: pad
+    )
 
     herschreven, gezien = ingest.herparse_markdown(["curio_oeren"], tmp_path)
 
@@ -566,7 +568,7 @@ def test_cli_herparse_md_raakt_db_niet(tmp_path, monkeypatch):
 
     aangeroepen: dict = {}
 
-    def _fake_herparse(namen, oeren_pad, crebos=None):
+    def _fake_herparse(namen, oeren_pad, crebos=None, afbeeldingen=False):
         aangeroepen["namen"] = namen
         aangeroepen["pad"] = oeren_pad
         return (0, 0)
@@ -684,7 +686,7 @@ def test_herparse_markdown_filtert_op_crebo(tmp_path, monkeypatch):
         pdf.write_bytes(b"%PDF-1.4 nep")
     calls: list[str] = []
 
-    def _fake(pad, *, force=False):
+    def _fake(pad, *, force=False, afbeeldingen=False):
         calls.append(pad.name)
         return pad.with_suffix(".md")
 
@@ -695,3 +697,20 @@ def test_herparse_markdown_filtert_op_crebo(tmp_path, monkeypatch):
     )
 
     assert calls == [erin.name]
+
+
+def test_herparse_markdown_geeft_afbeeldingen_door(tmp_path, monkeypatch):
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    basis.mkdir()
+    (basis / "27060_oer_00_2026_vg_bol-bbl_kok.pdf").write_bytes(b"%PDF-1.4 nep")
+    gezien: list[bool] = []
+
+    def _fake(pad, *, force=False, afbeeldingen=False):
+        gezien.append(afbeeldingen)
+        return pad.with_suffix(".md")
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", _fake)
+    ingest.herparse_markdown(["curio_oeren"], tmp_path, afbeeldingen=True)
+    assert gezien == [True]
