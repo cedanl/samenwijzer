@@ -677,3 +677,13 @@ Curio Economie en ondernemen [<u>Examencommissie.eo@Curio.nl</u>](mailto:Examenc
 Curio Voedsel, groen en gastvrijheid [<u>Examencommissie.vgg@curio.nl</u>](mailto:Examencommissie.vgg@curio.nl)
 
 Curio Entree - mbo-breed [<u>Examencommissie.entreembobreed@curio.nl</u>](mailto:Examencommissie.entreembobreed@curio.nl)
+
+## Tekst uit afbeeldingen (pagina 1)
+
+-2027
+
+curio
+
+## Tekst uit afbeeldingen (pagina 1)
+
+2026

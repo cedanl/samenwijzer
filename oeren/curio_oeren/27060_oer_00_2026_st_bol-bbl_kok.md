@@ -1136,3 +1136,17 @@ BBL
 # Bijlage 8. Examen- en diplomaplan
 
 Het examen- en diplomaplan is onderdeel van de oer. Voor de leesbaarheid is het examen- en diplomaplan los van deze oer gepubliceerd op de website van Curio: <u>onderwijs- en examenregelingen.</u>
+
+## Tekst uit afbeeldingen (pagina 23)
+
+| Onderdeel diploma + beroepshouding | | Nominale lijn eind P1 Planner SVG | Nominale lijn eind P2 Planner SVG + VSA | Nominale lijn eind P3 Planner SVG + BSA | Nominale lijn eind P4 Planner SVG + evt. nazorg |
+|---|---|---|---|---|---|
+| 1 | Kerntaken kwalificatiedossier (inclusief beroepsspecifieke taal- en rekeneisen) | Min. 2 werkprocessen op B-niveau. / Blok Sanitair 25% | Min. 2 werkprocessen op B-niveau. / Blok Sanitair 75% / Blok Water 25% | Min. 2 werkprocessen op G-niveau en 2 op BB-niveau. / Blok Water 75% / Blok Gas 25% | Min. 2 werkprocessen op G-niveau en 2 op BB-niveau. / Blok Gas 75% / Blok CV 25% |
+| 2 | Beroepspraktijkvorming | Min. 1 opdrachten/ bewijskaarten afgerond | Min. 1 opdrachten/ bewijskaarten afgerond | Min. 1 opdrachten/ bewijskaarten afgerond | Min. 1 opdrachten/ bewijskaarten afgerond |
+| 3 | Beroepsvereisten | n.v.t. | n.v.t. | n.v.t. | n.v.t. |
+| 4 | Keuzedelen | Keuzedeel gestart | 50% voortgang | 75% voortgang | Keuzedeel behaald |
+| 5 | Nederlands | 0-meting NL gedaan | 1 instellingsexamen gedaan | 2 instellingsexamens gedaan en 1 instellingsexamen behaald | 3 instellingsexamens gedaan en 2 instellingsexamens behaald |
+| 6 | Rekenen | | Nulmeting Rekenen gedaan | Instaptoets Rekenen gedaan en 25% voortgang | 50% voortgang |
+| 7 | Loopbaan & Burgerschap | Competentiegroei op min. 3 dimensies/ gebieden | Competentiegroei op min. 6 dimensies/ gebieden | Competentiegroei op 9 dimensies/ gebieden ieder minimaal op 60% | |
+| 8 | Engels – generiek | n.v.t. | n.v.t. | n.v.t. | n.v.t. |
+| 9 | Beroepshouding | | | | |

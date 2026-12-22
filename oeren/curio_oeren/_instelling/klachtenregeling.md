@@ -441,3 +441,125 @@ stellen. enig onderdeel daarvan opnieuw wordt afgenomen onder door de commissie 
 #### Inlichtingen
 
 De leden van de examencommissie, de examinatoren en de directeur verstrekken aan de commissie de inlichtingen die deze voor de uitvoering van haar taak nodig oordeelt.
+
+## Tekst uit afbeeldingen (pagina 2)
+
+KLACHTEN EN GESCHILLEN
+
+**Geschillen** over examinering of geschillen over beslissingen met rechtsgevolg, zoals bijv. een verwijdering, schorsing of uitschrijving
+
+**Klachten** over gedragingen of ongewenste omgangsvormen zoals bijv. klachten over begeleiding, ondersteuning en BPV
+
+**Klokkenluidersmelding** voor het melden van een vermoeden van een misstand in de organisatie
+
+overige geschillen (zoals nalevingsgeschillen)
+
+INTERN
+
+Vul het klachtenformulier in op het Topdesk selfserviceportal of www.curio.nl/klacht
+
+**EXAMENGESCHILLEN**
+*commissie van beroep voor de examens*
+
+**(andere dan examen-) GESCHILLEN met rechtsgevolg**
+*Geschillenadviescommissie*
+
+**KLACHTEN\***
+*klachtencommissie*
+
+**Vermoeden van een misstand**
+*klokkenluiderscommissie*
+
+EXTERN
+
+**BEROEP** (alleen voor het mbo)
+afdeling bestuursrechtspraak Raad van State
+
+**BURGERLIJKE RECHTER**
+
+\*deze klachten worden (vaak) eerst doorgestuurd naar de school. Kom je er daar samen niet uit?
+Dan kun je de klacht voorleggen aan de klachtencommissie
+
+## Tekst uit afbeeldingen (pagina 8)
+
+Je hebt een klacht of een klacht over een ongewenste omgangsvorm
+
+Vul het klachtenformulier in op www.curio.nl/klacht of het Topdesk selfserviceportal
+
+Je ontvangt een ontvangstbevestiging
+
+Je klacht wordt doorgestuurd naar de onderwijsmanager. Een klacht over een ongewenste omgangsvorm wordt doorgestuurd naar de vertrouwenspersoon
+
+Samen proberen jullie binnen vier weken het probleem op te lossen
+
+Ben je niet tevreden of is de klacht niet opgelost? Berichtje naar klacht@curio.nl
+
+De commissie onderzoekt of je klacht in behandeling kan worden genomen
+
+De commissie nodigt jou (en je ouder(s)) uit voor een hoorzitting als je klacht in behandeling is genomen
+
+De commissie brengt binnen drie weken een advies uit aan de Raad van Bestuur. Jij ontvangt daarvan een kopie
+
+De raad van bestuur neemt een besluit over je klacht
+
+## Tekst uit afbeeldingen (pagina 11)
+
+Heb je een brief gehad van de directeur en heeft die beslissing gevolgen voor jou als student?
+
+Ben je het niet eens met deze beslissing?
+
+Vul binnen 6 weken het klachtenformulier in op www.curio.nl/klacht of het selfserviceportal
+
+Je ontvangt een ontvangstbevestiging. Het klachtenformulier dat jij hebt ingevuld noemen wij een bezwaarschrift
+
+De commissie onderzoekt of je bezwaarschrift in behandeling kan worden genomen en informeert je daarover
+
+De commissie kijkt eerst of het bezwaarschrift op de school kan worden opgelost
+
+De commissie neemt je bezwaarschrift in behandeling als je bezwaarschrift niet op school kan worden opgelost
+
+De commissie nodigt jou (en je ouder(s)) uit voor een hoorzitting
+
+De commissie brengt binnen vier weken* een advies uit aan de directeur. Jij ontvangt daarvan een kopie
+
+De directeur neemt een beslissing over je bezwaarschrift
+
+*Bij besluiten over een toelating of een verwijdering brengt de commissie binnen drie weken een advies uit aan de directeur. De directeur neemt binnen maximaal vier weken een beslissing over je bezwaarschrift.
+
+## Tekst uit afbeeldingen (pagina 14)
+
+Heb je een brief gehad van de directeur?
+
+Staat daarin dat je bent verwijderd of niet bent toegelaten?
+
+Ben je het niet eens met deze beslissing?
+
+Vul binnen 6 weken het klachtenformulier in op www.curio.nl/klacht of het Topdesk selfserviceportal
+
+Je ontvangt een ontvangstbevestiging. Het klachtenformulier dat jij hebt ingevuld noemen wij een bezwaarschrift
+
+De commissie onderzoekt of je bezwaarschrift in behandeling kan worden genomen
+
+De commissie nodigt jou (en je ouder(s)) uit voor een hoorzitting als je bezwaarschrift in behandeling wordt genomen
+
+De commissie doet binnen drie weken een uitspraak over je bezwaarschrift. Jij ontvangt daarvan een kopie
+
+De directeur neemt een besluit over je bezwaarschrift
+
+## Tekst uit afbeeldingen (pagina 16)
+
+De examencommissie heeft een besluit genomen naar aanleiding van een klacht over een examen of heeft een aanvraag afgewezen
+
+Ben je het niet eens met deze beslissing?
+
+Vul het klachtenformulier in op www.curio.nl/klacht of het Topdesk selfserviceportal*
+
+Je ontvangt een ontvangstbevestiging. Het klachtenformulier dat jij hebt ingevuld noemen wij een beroepschrift
+
+De commissie onderzoekt of je beroepschrift in behandeling kan worden genomen
+
+De commissie nodigt jou (en je ouder(s)) uit voor een hoorzitting als je beroepschrift in behandeling wordt genomen
+
+De commissie doet binnen vier weken een uitspraak over je beroepschrift. Jij ontvangt daarvan een kopie
+
+\* Studenten in het mbo moeten binnen 10 werkdagen nadat het besluit is genomen een beroepschrift indienen. Leerlingen van het vmbo en VAVO studenten moeten binnen 5 werkdagen een beroepschrift indienen.

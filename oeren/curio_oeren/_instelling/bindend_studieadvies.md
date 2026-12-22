@@ -111,3 +111,66 @@ Ben je onder de 18 jaar, dan wordt het een <u>negatief</u> studieadvies (voorlop
 ## Bronnen
 
 'Regeling bindend studieadvies bij Curio', vastgesteld door de Raad van Bestuur op 8 oktober 2024 na instemming van de Ondernemingsraad op 12 september 2024 en de studentenraad op 23 september 2024. Curio BSA planning schooljaar 2025-2026 [<u>bindend-studie-advies-folder-curio-2025-2026.pdf</u>](https://educurio.sharepoint.com/sites/Studentenportaal/Gedeelde%20documenten/Forms/AllItems.aspx?id=%2Fsites%2FStudentenportaal%2FGedeelde%20documenten%2FCurio%5FFolder%20BSA%5FA5%5FV5%5FWEB%2Epdf&parent=%2Fsites%2FStudentenportaal%2FGedeelde%20documenten)
+
+## Tekst uit afbeeldingen (pagina 3)
+
+2 februari 2026
+30 maart 2026
+1 juni 2026
+
+Route A
+Route B
+Route C (optioneel)
+
+Voorlopig positief studieadvies
+BINDEND positief studieadvies
+Voorlopig negatief studieadvies
+BINDEND negatief studieadvies
+Heroverweging voorlopig positief advies
+
+## Tekst uit afbeeldingen (pagina 4)
+
+6 oktober 2025
+
+8 december 2025
+
+Route A
+
+Voorlopig positief studieadvies
+
+BINDEND positief studieadvies
+
+Route B
+
+Voorlopig negatief studieadvies
+
+BINDEND negatief studieadvies
+
+## Tekst uit afbeeldingen (pagina 5)
+
+15 september 2025
+10 november 2025
+12 januari 2026
+
+Route A
+Route B
+Route C (optioneel)
+
+Voorlopig positief studieadvies
+BINDEND positief studieadvies
+Voorlopig negatief studieadvies
+BINDEND negatief studieadvies
+Heroverweging voorlopig positief advies
+
+## Tekst uit afbeeldingen (pagina 6)
+
+16 maart 2026
+25 mei 2026
+
+Route A
+Route B
+
+Voorlopig positief studieadvies
+BINDEND positief studieadvies
+Voorlopig negatief studieadvies
+BINDEND negatief studieadvies
