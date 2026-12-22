@@ -132,6 +132,12 @@ re-seed is een nieuwe deploy nodig. Fly-secrets: `SESSION_SECRET`, `ALGEMEEN_WAC
   bestaande `.md`'s tóch opnieuw te parsen (bv. na een liteparse-verbetering voor tabellen):
   `ingest --herparse-md --instelling <key>` (of `--alles`) — alléén md-conversie met `force=True`,
   geen DB-mutaties, dus zonder `--reset` en zonder de geforceerde vg-varianten (27052/27060) te raken.
+  Eén PDF-converter: `ingest.pdf_naar_tekst` (liteparse); ook `scripts/ingest_bronmateriaal.py`
+  (Deltion/KWIC-documenten, mét redactie ná de conversie) gebruikt die; `--alleen-md` laat de lokale
+  DB met rust. `--herparse-md --in-scope` beperkt zich tot crebo's uit `scope.py`; `--scan-tabellen`
+  meldt tabellen waarvan de koprij in de eerste datarij is opgegaan (liteparse-beperking, niet via
+  config te verhelpen). Meet na elke herbouw met scenario's tegen de bron-PDF, niet alleen op `<table>`.
+  liteparse plakt voetnootcijfers aan getallen (`18002`) — bekend restrisico (Rijn IJssel 5.3).
 - **Hangende chat-stream** (2026-10-29: proces zat vast vóór de Anthropic-call, zonder timeout):
   `/api/chat` stuurt bij stilte elke 15s een `ping`-event (Fly-proxy kapt ~60s stilte) en breekt na
   `CHAT_MAX_SECONDEN` (default 90) af met `error: timeout` + stack van de hangende thread in het log.

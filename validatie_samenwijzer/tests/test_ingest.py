@@ -566,7 +566,7 @@ def test_cli_herparse_md_raakt_db_niet(tmp_path, monkeypatch):
 
     aangeroepen: dict = {}
 
-    def _fake_herparse(namen, oeren_pad):
+    def _fake_herparse(namen, oeren_pad, crebos=None):
         aangeroepen["namen"] = namen
         aangeroepen["pad"] = oeren_pad
         return (0, 0)
@@ -583,3 +583,115 @@ def test_cli_herparse_md_raakt_db_niet(tmp_path, monkeypatch):
     ingest.main()
 
     assert aangeroepen["namen"] == ["curio"]
+
+
+_TABEL_VERSMOLTEN = """<table>
+<tr>
+<td rowspan="10">Periodeplanning Leerjaar 1</td>
+<td>Vaktheorie</td>
+<td>Periode 1</td>
+<td>Periode 2 x</td>
+<td>Periode 3 x</td>
+</tr>
+<tr><td>BPV</td><td>x</td><td>x</td><td>x</td></tr>
+</table>"""
+
+_TABEL_SCHOON = """<table>
+<tr><th>Periodeplanning</th><th>Periode 1</th><th>Periode 2</th></tr>
+<tr><td>Bpv</td><td></td><td>x</td></tr>
+</table>"""
+
+_TABEL_SLEUTEL_WAARDE = """<table>
+<tr><td>Kwalificatie</td><td>Soort opleiding</td><td>Uren</td></tr>
+<tr><td>Niveau 1</td><td>Entree</td><td>240</td></tr>
+</table>"""
+
+
+def test_tabel_signaleringen_vlagt_versmolten_koprij():
+    from validatie_samenwijzer.ingest import tabel_signaleringen
+
+    gevonden = tabel_signaleringen(_TABEL_VERSMOLTEN)
+    assert len(gevonden) == 1
+    assert "koprij" in gevonden[0]
+
+
+def test_tabel_signaleringen_laat_tabel_met_th_met_rust():
+    from validatie_samenwijzer.ingest import tabel_signaleringen
+
+    assert tabel_signaleringen(_TABEL_SCHOON) == []
+
+
+def test_tabel_signaleringen_vlagt_geen_gewone_tabel_zonder_kop():
+    from validatie_samenwijzer.ingest import tabel_signaleringen
+
+    assert tabel_signaleringen(_TABEL_SLEUTEL_WAARDE) == []
+
+
+def test_tabel_signaleringen_telt_per_tabel_in_een_document():
+    from validatie_samenwijzer.ingest import tabel_signaleringen
+
+    tekst = (
+        "tekst\n\n" + _TABEL_SCHOON + "\n\n" + _TABEL_VERSMOLTEN + "\n\n" + _TABEL_SLEUTEL_WAARDE
+    )
+    assert len(tabel_signaleringen(tekst)) == 1
+
+
+def test_cli_scan_tabellen_leest_alleen_en_opent_geen_db(tmp_path, monkeypatch, capsys):
+    from validatie_samenwijzer import ingest
+
+    map_ = tmp_path / "curio_oeren"
+    map_.mkdir()
+    (map_ / "27060_st.md").write_text(_TABEL_VERSMOLTEN, encoding="utf-8")
+    (map_ / "27060_vg.md").write_text(_TABEL_SCHOON, encoding="utf-8")
+
+    def _boom(*a, **k):
+        raise AssertionError("DB mag niet geopend worden tijdens --scan-tabellen")
+
+    monkeypatch.setattr("validatie_samenwijzer.db.get_connection", _boom)
+    monkeypatch.setenv("OEREN_PAD", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["ingest", "--scan-tabellen", "--instelling", "curio"])
+
+    ingest.main()
+
+    uit = capsys.readouterr().out
+    assert "27060_st.md" in uit
+    assert "27060_vg.md" not in uit
+
+
+def test_pdf_naar_tekst_gebruikt_liteparse_en_valt_terug_op_ocr(tmp_path, monkeypatch):
+    """Eén gedeelde converter: vectortekst zonder OCR, OCR-herparse bij (bijna) lege tekst."""
+    from validatie_samenwijzer.ingest import pdf_naar_tekst
+
+    pdf = tmp_path / "scan.pdf"
+    pdf.write_bytes(b"%PDF-1.4 nep")
+    teller: list[bool] = []
+    fake = _fake_liteparse({False: "  ", True: "Tekst uit OCR-scan die lang genoeg is."}, teller)
+    monkeypatch.setitem(sys.modules, "liteparse", fake)
+
+    assert pdf_naar_tekst(pdf) == "Tekst uit OCR-scan die lang genoeg is."
+    assert teller == [False, True]
+
+
+def test_herparse_markdown_filtert_op_crebo(tmp_path, monkeypatch):
+    """Met ``crebos`` worden alleen PDF's van die crebo's herparset; de rest blijft staan."""
+    from validatie_samenwijzer import ingest
+
+    basis = tmp_path / "curio_oeren"
+    basis.mkdir()
+    erin = basis / "27060_oer_00_2026_vg_bol-bbl_kok.pdf"
+    eruit = basis / "99999_oer_00_2026_vg_bol-bbl_andere.pdf"
+    for pdf in (erin, eruit):
+        pdf.write_bytes(b"%PDF-1.4 nep")
+    calls: list[str] = []
+
+    def _fake(pad, *, force=False):
+        calls.append(pad.name)
+        return pad.with_suffix(".md")
+
+    monkeypatch.setattr(ingest, "converteer_naar_markdown", _fake)
+
+    ingest.herparse_markdown(
+        ["curio_oeren"], tmp_path, crebos={"curio_oeren": frozenset({"27060"})}
+    )
+
+    assert calls == [erin.name]

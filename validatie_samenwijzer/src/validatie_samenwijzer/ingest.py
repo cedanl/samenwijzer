@@ -349,6 +349,20 @@ def _liteparse_markdown(pad: Path, *, ocr: bool) -> str:
         lp.close()
 
 
+def pdf_naar_tekst(pad: Path) -> str:
+    """PDF → markdown-tekst via liteparse; de enige PDF-converter van het project.
+
+    Vectortekst zonder OCR (geen OCR-tekenfouten in woordelijke citaten); bij een PDF zonder
+    leesbare tekstlaag (< ``_MIN_LITEPARSE_TEKENS``) volgt een OCR-herparse en wint de langste.
+    """
+    tekst = _liteparse_markdown(pad, ocr=False)
+    if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
+        ocr_tekst = _liteparse_markdown(pad, ocr=True)
+        if len(ocr_tekst.strip()) > len(tekst.strip()):
+            tekst = ocr_tekst
+    return tekst
+
+
 def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
     """Converteer een PDF naar Markdown via liteparse (layout-/tabel-bewust).
 
@@ -371,11 +385,7 @@ def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
     if md_pad.exists() and not force:
         return md_pad
     try:
-        tekst = _liteparse_markdown(pad, ocr=False)
-        if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
-            ocr_tekst = _liteparse_markdown(pad, ocr=True)
-            if len(ocr_tekst.strip()) > len(tekst.strip()):
-                tekst = ocr_tekst
+        tekst = pdf_naar_tekst(pad)
         if not tekst.strip():
             raise ValueError("liteparse leverde lege tekst")
         tmp_pad = md_pad.with_name(md_pad.name + ".tmp")
@@ -655,7 +665,62 @@ def _verwerk_instelling_documenten(
         log.info("Instellingsbron '%s' geïndexeerd voor %s.", soort, inst["display_naam"])
 
 
-def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
+_TABEL_RE = re.compile(r"<table>.*?</table>", re.DOTALL)
+_RIJ_RE = re.compile(r"<tr>(.*?)</tr>", re.DOTALL)
+_CEL_RE = re.compile(r"<t[dh][^>]*>(.*?)</t[dh]>", re.DOTALL)
+# Een genummerd kopLabel ("Periode 1", "Blok 3"), optioneel met een los teken erachter
+# ("Periode 2 x"): de uitkomst van een koprij die in een datarij is opgegaan.
+_KOPLABEL_RE = re.compile(r"^[^\W\d_]+ \d+(?: \S)?$")
+
+
+def tabel_signaleringen(tekst: str) -> list[str]:
+    """Meld liteparse-tabellen waarvan de koprij in de eerste datarij is opgegaan.
+
+    Faalsignatuur: een ``<table>`` zonder één ``<th>`` waarvan de eerste rij minstens twee
+    genummerde koplabels bevat (``Periode 1``, ``Periode 2 x``). Alleen detectie, geen
+    reparatie: een student krijgt anders een tabel waarin de koppen als data lezen.
+
+    Returns:
+        Eén melding per verdachte tabel, met de eerste cellen van de rij ter herkenning.
+    """
+    meldingen: list[str] = []
+    for nr, tabel in enumerate(_TABEL_RE.findall(tekst), start=1):
+        if "<th" in tabel:
+            continue
+        rijen = _RIJ_RE.findall(tabel)
+        if not rijen:
+            continue
+        cellen = [re.sub(r"<[^>]+>", "", c).strip() for c in _CEL_RE.findall(rijen[0])]
+        labels = [c for c in cellen if _KOPLABEL_RE.match(c)]
+        if len(labels) >= 2:
+            meldingen.append(
+                f"tabel {nr}: koprij ontbreekt, koplabels staan in de eerste datarij "
+                f"({' | '.join(cellen[:4])} ...)"
+            )
+    return meldingen
+
+
+def scan_tabellen(namen: list[str], oeren_pad: Path) -> list[tuple[Path, list[str]]]:
+    """Scan de .md-bestanden van de instellingen op ``tabel_signaleringen`` (read-only)."""
+    gevonden: list[tuple[Path, list[str]]] = []
+    for naam in namen:
+        basis = oeren_pad / _MAP_NAAM.get(naam, naam)
+        if not basis.exists():
+            log.warning("Map '%s' niet gevonden.", basis)
+            continue
+        bestanden = list(basis.glob("*.md")) + list((basis / _INSTELLING_SUBMAP).glob("*.md"))
+        for md in sorted(bestanden):
+            meldingen = tabel_signaleringen(md.read_text(encoding="utf-8", errors="ignore"))
+            if meldingen:
+                gevonden.append((md, meldingen))
+    return gevonden
+
+
+def herparse_markdown(
+    namen: list[str],
+    oeren_pad: Path,
+    crebos: dict[str, frozenset[str]] | None = None,
+) -> tuple[int, int]:
     """Herparse de PDF's van de opgegeven instellingen naar .md via liteparse (force=True).
 
     Alléén markdown-conversie, GEEN database-mutaties: de chat leest de .md runtime via
@@ -667,6 +732,8 @@ def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
     Args:
         namen: Instellings-keys (zoals in ``instellingen.alle()``); valt terug op de mapnaam.
         oeren_pad: Root met de ``<instelling>_oeren``-mappen.
+        crebos: Optioneel per instelling de toegestane crebo's; een crebo-OER daarbuiten wordt
+            overgeslagen (instellingsdocumenten zijn crebo-loos en gaan altijd mee).
 
     Returns:
         ``(aantal_herschreven, aantal_pdfs_gezien)``.
@@ -680,6 +747,11 @@ def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
             log.warning("Map '%s' niet gevonden.", basis)
             continue
         pdfs = [p for p in basis.iterdir() if p.suffix.lower() == ".pdf"]
+        if crebos is not None:
+            toegestaan = crebos.get(naam, frozenset())
+            pdfs = [
+                p for p in pdfs if (m := parseer_bestandsnaam(p.name)) and m["crebo"] in toegestaan
+            ]
         submap = basis / _INSTELLING_SUBMAP
         if submap.exists():
             pdfs += [p for p in submap.iterdir() if p.suffix.lower() == ".pdf"]
@@ -722,10 +794,35 @@ def main() -> None:
         help="Herparse alleen de PDF's naar .md via liteparse (force), zonder DB-mutaties. "
         "Vereist --instelling of --alles.",
     )
+    parser.add_argument(
+        "--in-scope",
+        action="store_true",
+        help="Met --herparse-md: alleen de crebo's die de Gids toont (scope.py).",
+    )
+    parser.add_argument(
+        "--scan-tabellen",
+        action="store_true",
+        help="Meld .md-tabellen met een versmolten koprij (read-only, geen DB). "
+        "Vereist --instelling of --alles.",
+    )
     args = parser.parse_args()
 
     db_path = Path(os.environ.get("DB_PATH", "data/validatie.db"))
     oeren_pad = Path(os.environ.get("OEREN_PAD", "oeren"))
+
+    if args.scan_tabellen:
+        if args.alles:
+            namen = list(_INSTELLINGEN)
+        elif args.instelling:
+            namen = [args.instelling]
+        else:
+            parser.error("--scan-tabellen vereist --instelling of --alles")
+        gevonden = scan_tabellen(namen, oeren_pad)
+        for md, meldingen in gevonden:
+            for melding in meldingen:
+                print(f"{md.name}: {melding}")
+        print(f"Scan klaar: {len(gevonden)} bestand(en) met een verdachte tabel.")
+        return
 
     if args.herparse_md:
         if args.alles:
@@ -734,7 +831,12 @@ def main() -> None:
             namen = [args.instelling]
         else:
             parser.error("--herparse-md vereist --instelling of --alles")
-        herschreven, gezien = herparse_markdown(namen, oeren_pad)
+        crebos = None
+        if args.in_scope:
+            from validatie_samenwijzer.scope import ZICHTBARE_OPLEIDINGEN
+
+            crebos = dict(ZICHTBARE_OPLEIDINGEN)
+        herschreven, gezien = herparse_markdown(namen, oeren_pad, crebos)
         log.info("Herparse-md klaar: %d/%d PDF's herschreven naar .md.", herschreven, gezien)
         return
 

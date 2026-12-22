@@ -227,3 +227,40 @@ def test_redigeer_bekende_namen_uit_review(monkeypatch):
     schoon, aantallen = ib.redigeer("Goedgekeurd door Piet van\nFictief, Raad van Bestuur.")
     assert "Piet" not in schoon and "Raad van Bestuur" in schoon
     assert aantallen == {"naam_review": 1}
+
+
+def test_pdf_naar_markdown_gebruikt_de_gedeelde_liteparse_converter(tmp_path, monkeypatch):
+    """Het bronmateriaal-script heeft geen eigen PDF-converter meer: het hergebruikt ingest."""
+    import validatie_samenwijzer.ingest as ing
+
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(b"%PDF-1.4 nep")
+    monkeypatch.setattr(
+        ing, "pdf_naar_tekst", lambda pad: "<table><tr><th>Periode 1</th></tr></table>" + "x" * 300
+    )
+
+    assert "<th>Periode 1</th>" in ib.pdf_naar_markdown(pdf)
+
+
+def test_verwerk_instelling_alleen_md_schrijft_md_zonder_database(tmp_path, monkeypatch):
+    """--alleen-md: converteer + redigeer + schrijf de .md, maar open/muteer geen database."""
+    pdf_map = tmp_path / "oeren" / "deltion_oeren" / "_bronmateriaal"
+    pdf_map.mkdir(parents=True)
+    (pdf_map / "23285 Examenplan Pedagogisch Werk niveau 4 2026 V1.pdf").write_bytes(b"%PDF nep")
+    monkeypatch.setattr(
+        ib, "converteer", lambda pad, timeout=0: "Mail jan@voorbeeld.nl " + "tekst " * 80
+    )
+
+    def _boom(*a, **k):
+        raise AssertionError("DB mag niet gebruikt worden met alleen_md")
+
+    monkeypatch.setattr(ib, "voeg_document_toe", _boom)
+
+    items = ib.verwerk_instelling(
+        "deltion", tmp_path / "oeren", None, dry_run=False, workers=1, timeout=5, alleen_md=True
+    )
+
+    ingenomen = [i for i in items if i.status == ib.INGENOMEN]
+    assert ingenomen, "verwacht minstens één ingenomen item"
+    md = (tmp_path / ingenomen[0].md_pad).read_text(encoding="utf-8")
+    assert "[verwijderd]" in md and "jan@voorbeeld.nl" not in md
