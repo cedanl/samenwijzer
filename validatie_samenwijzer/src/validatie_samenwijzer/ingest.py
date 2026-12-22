@@ -655,6 +655,57 @@ def _verwerk_instelling_documenten(
         log.info("Instellingsbron '%s' geïndexeerd voor %s.", soort, inst["display_naam"])
 
 
+_TABEL_RE = re.compile(r"<table>.*?</table>", re.DOTALL)
+_RIJ_RE = re.compile(r"<tr>(.*?)</tr>", re.DOTALL)
+_CEL_RE = re.compile(r"<t[dh][^>]*>(.*?)</t[dh]>", re.DOTALL)
+# Een genummerd kopLabel ("Periode 1", "Blok 3"), optioneel met een los teken erachter
+# ("Periode 2 x"): de uitkomst van een koprij die in een datarij is opgegaan.
+_KOPLABEL_RE = re.compile(r"^[^\W\d_]+ \d+(?: \S)?$")
+
+
+def tabel_signaleringen(tekst: str) -> list[str]:
+    """Meld liteparse-tabellen waarvan de koprij in de eerste datarij is opgegaan.
+
+    Faalsignatuur: een ``<table>`` zonder één ``<th>`` waarvan de eerste rij minstens twee
+    genummerde koplabels bevat (``Periode 1``, ``Periode 2 x``). Alleen detectie, geen
+    reparatie: een student krijgt anders een tabel waarin de koppen als data lezen.
+
+    Returns:
+        Eén melding per verdachte tabel, met de eerste cellen van de rij ter herkenning.
+    """
+    meldingen: list[str] = []
+    for nr, tabel in enumerate(_TABEL_RE.findall(tekst), start=1):
+        if "<th" in tabel:
+            continue
+        rijen = _RIJ_RE.findall(tabel)
+        if not rijen:
+            continue
+        cellen = [re.sub(r"<[^>]+>", "", c).strip() for c in _CEL_RE.findall(rijen[0])]
+        labels = [c for c in cellen if _KOPLABEL_RE.match(c)]
+        if len(labels) >= 2:
+            meldingen.append(
+                f"tabel {nr}: koprij ontbreekt, koplabels staan in de eerste datarij "
+                f"({' | '.join(cellen[:4])} ...)"
+            )
+    return meldingen
+
+
+def scan_tabellen(namen: list[str], oeren_pad: Path) -> list[tuple[Path, list[str]]]:
+    """Scan de .md-bestanden van de instellingen op ``tabel_signaleringen`` (read-only)."""
+    gevonden: list[tuple[Path, list[str]]] = []
+    for naam in namen:
+        basis = oeren_pad / _MAP_NAAM.get(naam, naam)
+        if not basis.exists():
+            log.warning("Map '%s' niet gevonden.", basis)
+            continue
+        bestanden = list(basis.glob("*.md")) + list((basis / _INSTELLING_SUBMAP).glob("*.md"))
+        for md in sorted(bestanden):
+            meldingen = tabel_signaleringen(md.read_text(encoding="utf-8", errors="ignore"))
+            if meldingen:
+                gevonden.append((md, meldingen))
+    return gevonden
+
+
 def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
     """Herparse de PDF's van de opgegeven instellingen naar .md via liteparse (force=True).
 
@@ -722,10 +773,30 @@ def main() -> None:
         help="Herparse alleen de PDF's naar .md via liteparse (force), zonder DB-mutaties. "
         "Vereist --instelling of --alles.",
     )
+    parser.add_argument(
+        "--scan-tabellen",
+        action="store_true",
+        help="Meld .md-tabellen met een versmolten koprij (read-only, geen DB). "
+        "Vereist --instelling of --alles.",
+    )
     args = parser.parse_args()
 
     db_path = Path(os.environ.get("DB_PATH", "data/validatie.db"))
     oeren_pad = Path(os.environ.get("OEREN_PAD", "oeren"))
+
+    if args.scan_tabellen:
+        if args.alles:
+            namen = list(_INSTELLINGEN)
+        elif args.instelling:
+            namen = [args.instelling]
+        else:
+            parser.error("--scan-tabellen vereist --instelling of --alles")
+        gevonden = scan_tabellen(namen, oeren_pad)
+        for md, meldingen in gevonden:
+            for melding in meldingen:
+                print(f"{md.name}: {melding}")
+        print(f"Scan klaar: {len(gevonden)} bestand(en) met een verdachte tabel.")
+        return
 
     if args.herparse_md:
         if args.alles:
