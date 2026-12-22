@@ -349,6 +349,20 @@ def _liteparse_markdown(pad: Path, *, ocr: bool) -> str:
         lp.close()
 
 
+def pdf_naar_tekst(pad: Path) -> str:
+    """PDF → markdown-tekst via liteparse; de enige PDF-converter van het project.
+
+    Vectortekst zonder OCR (geen OCR-tekenfouten in woordelijke citaten); bij een PDF zonder
+    leesbare tekstlaag (< ``_MIN_LITEPARSE_TEKENS``) volgt een OCR-herparse en wint de langste.
+    """
+    tekst = _liteparse_markdown(pad, ocr=False)
+    if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
+        ocr_tekst = _liteparse_markdown(pad, ocr=True)
+        if len(ocr_tekst.strip()) > len(tekst.strip()):
+            tekst = ocr_tekst
+    return tekst
+
+
 def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
     """Converteer een PDF naar Markdown via liteparse (layout-/tabel-bewust).
 
@@ -371,11 +385,7 @@ def converteer_naar_markdown(pad: Path, *, force: bool = False) -> Path:
     if md_pad.exists() and not force:
         return md_pad
     try:
-        tekst = _liteparse_markdown(pad, ocr=False)
-        if len(tekst.strip()) < _MIN_LITEPARSE_TEKENS:
-            ocr_tekst = _liteparse_markdown(pad, ocr=True)
-            if len(ocr_tekst.strip()) > len(tekst.strip()):
-                tekst = ocr_tekst
+        tekst = pdf_naar_tekst(pad)
         if not tekst.strip():
             raise ValueError("liteparse leverde lege tekst")
         tmp_pad = md_pad.with_name(md_pad.name + ".tmp")
@@ -706,7 +716,11 @@ def scan_tabellen(namen: list[str], oeren_pad: Path) -> list[tuple[Path, list[st
     return gevonden
 
 
-def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
+def herparse_markdown(
+    namen: list[str],
+    oeren_pad: Path,
+    crebos: dict[str, frozenset[str]] | None = None,
+) -> tuple[int, int]:
     """Herparse de PDF's van de opgegeven instellingen naar .md via liteparse (force=True).
 
     Alléén markdown-conversie, GEEN database-mutaties: de chat leest de .md runtime via
@@ -718,6 +732,8 @@ def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
     Args:
         namen: Instellings-keys (zoals in ``instellingen.alle()``); valt terug op de mapnaam.
         oeren_pad: Root met de ``<instelling>_oeren``-mappen.
+        crebos: Optioneel per instelling de toegestane crebo's; een crebo-OER daarbuiten wordt
+            overgeslagen (instellingsdocumenten zijn crebo-loos en gaan altijd mee).
 
     Returns:
         ``(aantal_herschreven, aantal_pdfs_gezien)``.
@@ -731,6 +747,11 @@ def herparse_markdown(namen: list[str], oeren_pad: Path) -> tuple[int, int]:
             log.warning("Map '%s' niet gevonden.", basis)
             continue
         pdfs = [p for p in basis.iterdir() if p.suffix.lower() == ".pdf"]
+        if crebos is not None:
+            toegestaan = crebos.get(naam, frozenset())
+            pdfs = [
+                p for p in pdfs if (m := parseer_bestandsnaam(p.name)) and m["crebo"] in toegestaan
+            ]
         submap = basis / _INSTELLING_SUBMAP
         if submap.exists():
             pdfs += [p for p in submap.iterdir() if p.suffix.lower() == ".pdf"]
@@ -774,6 +795,11 @@ def main() -> None:
         "Vereist --instelling of --alles.",
     )
     parser.add_argument(
+        "--in-scope",
+        action="store_true",
+        help="Met --herparse-md: alleen de crebo's die de Gids toont (scope.py).",
+    )
+    parser.add_argument(
         "--scan-tabellen",
         action="store_true",
         help="Meld .md-tabellen met een versmolten koprij (read-only, geen DB). "
@@ -805,7 +831,12 @@ def main() -> None:
             namen = [args.instelling]
         else:
             parser.error("--herparse-md vereist --instelling of --alles")
-        herschreven, gezien = herparse_markdown(namen, oeren_pad)
+        crebos = None
+        if args.in_scope:
+            from validatie_samenwijzer.scope import ZICHTBARE_OPLEIDINGEN
+
+            crebos = dict(ZICHTBARE_OPLEIDINGEN)
+        herschreven, gezien = herparse_markdown(namen, oeren_pad, crebos)
         log.info("Herparse-md klaar: %d/%d PDF's herschreven naar .md.", herschreven, gezien)
         return
 

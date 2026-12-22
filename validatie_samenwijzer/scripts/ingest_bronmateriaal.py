@@ -745,13 +745,13 @@ def docx_naar_markdown(pad: Path) -> str:
 
 
 def pdf_naar_markdown(pad: Path) -> str:
-    """PDF → markdown via markitdown; valt terug op pdfplumber/OCR bij (bijna) lege uitvoer."""
-    from markitdown import MarkItDown
+    """PDF → markdown via de gedeelde liteparse-converter; pdfplumber/OCR als vangnet."""
+    from validatie_samenwijzer.ingest import pdf_naar_tekst
 
-    tekst = MarkItDown().convert(str(pad)).text_content or ""
+    tekst = pdf_naar_tekst(pad)
     if len(tekst.strip()) < _OCR_DREMPEL:
         log.info(
-            "markitdown leverde te weinig tekst voor '%s'; terugval op pdfplumber/OCR", pad.name
+            "liteparse leverde te weinig tekst voor '%s'; terugval op pdfplumber/OCR", pad.name
         )
         tekst = extraheer_tekst_pdf(pad)
     return tekst
@@ -871,6 +871,7 @@ def verwerk_instelling(
     dry_run: bool,
     workers: int,
     timeout: int,
+    alleen_md: bool = False,
 ) -> list[Item]:
     """Classificeer, converteer, schrijf `.md` + manifest en registreer. Geeft alle items terug."""
     map_naam = _MAP_NAAM[naam]
@@ -892,7 +893,7 @@ def verwerk_instelling(
             return item, e
 
     inst = get_instelling_by_naam(conn, naam) if conn is not None else None
-    if inst is None:
+    if inst is None and not alleen_md:
         raise RuntimeError(f"Instelling '{naam}' niet gevonden in database.")
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -911,6 +912,9 @@ def verwerk_instelling(
             md_pad = root / item.md_pad
             md_pad.parent.mkdir(parents=True, exist_ok=True)
             md_pad.write_text(md, encoding="utf-8")
+            if alleen_md:
+                log.info("Herschreven (alleen .md): %s (%d tekens)", item.md_pad, item.tekens)
+                continue
             doc_id = voeg_document_toe(
                 conn,
                 inst["id"],
@@ -972,6 +976,11 @@ def main() -> None:
     parser.add_argument(
         "--dry-run", action="store_true", help="Alleen classificeren en rapporteren"
     )
+    parser.add_argument(
+        "--alleen-md",
+        action="store_true",
+        help="Schrijf alleen de .md + manifest; geen database openen of muteren",
+    )
     parser.add_argument("--workers", type=int, default=4, help="Parallelle conversies (default 4)")
     parser.add_argument("--timeout", type=int, default=_PDF_TIMEOUT_S, help="Seconden per PDF")
     parser.add_argument("--converteer-pdf", help=argparse.SUPPRESS)  # intern: kindproces
@@ -991,12 +1000,18 @@ def main() -> None:
     oeren_pad = Path(os.environ.get("OEREN_PAD", "oeren"))
     db_path = Path(os.environ.get("DB_PATH", "data/validatie.db"))
     conn = None
-    if not args.dry_run:
+    if not (args.dry_run or args.alleen_md):
         conn = get_connection(db_path)
         init_db(conn)
     resultaten = {
         naam: verwerk_instelling(
-            naam, oeren_pad, conn, dry_run=args.dry_run, workers=args.workers, timeout=args.timeout
+            naam,
+            oeren_pad,
+            conn,
+            dry_run=args.dry_run,
+            workers=args.workers,
+            timeout=args.timeout,
+            alleen_md=args.alleen_md,
         )
         for naam in namen
     }
