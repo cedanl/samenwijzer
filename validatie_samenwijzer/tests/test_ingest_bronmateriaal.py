@@ -236,7 +236,9 @@ def test_pdf_naar_markdown_gebruikt_de_gedeelde_liteparse_converter(tmp_path, mo
     pdf = tmp_path / "x.pdf"
     pdf.write_bytes(b"%PDF-1.4 nep")
     monkeypatch.setattr(
-        ing, "pdf_naar_tekst", lambda pad: "<table><tr><th>Periode 1</th></tr></table>" + "x" * 300
+        ing,
+        "pdf_naar_tekst",
+        lambda pad, afbeeldingen=False: "<table><tr><th>Periode 1</th></tr></table>" + "x" * 300,
     )
 
     assert "<th>Periode 1</th>" in ib.pdf_naar_markdown(pdf)
@@ -248,7 +250,9 @@ def test_verwerk_instelling_alleen_md_schrijft_md_zonder_database(tmp_path, monk
     pdf_map.mkdir(parents=True)
     (pdf_map / "23285 Examenplan Pedagogisch Werk niveau 4 2026 V1.pdf").write_bytes(b"%PDF nep")
     monkeypatch.setattr(
-        ib, "converteer", lambda pad, timeout=0: "Mail jan@voorbeeld.nl " + "tekst " * 80
+        ib,
+        "converteer",
+        lambda pad, timeout=0, afbeeldingen=False: "Mail jan@voorbeeld.nl " + "tekst " * 80,
     )
 
     def _boom(*a, **k):
@@ -264,3 +268,17 @@ def test_verwerk_instelling_alleen_md_schrijft_md_zonder_database(tmp_path, monk
     assert ingenomen, "verwacht minstens één ingenomen item"
     md = (tmp_path / ingenomen[0].md_pad).read_text(encoding="utf-8")
     assert "[verwijderd]" in md and "jan@voorbeeld.nl" not in md
+
+
+def test_converteer_geeft_afbeeldingen_door_aan_kindproces(tmp_path, monkeypatch):
+    gezien: list[bool] = []
+    monkeypatch.setattr(
+        ib, "_pdf_met_timeout", lambda pad, timeout, afb=False: gezien.append(afb) or "x"
+    )
+    pdf = tmp_path / "a.pdf"
+    pdf.write_bytes(b"%PDF")
+
+    ib.converteer(pdf, 5, afbeeldingen=True)
+    ib.converteer(pdf, 5)
+
+    assert gezien == [True, False]
