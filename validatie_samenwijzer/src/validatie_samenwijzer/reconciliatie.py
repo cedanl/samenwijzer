@@ -233,7 +233,7 @@ def onderwijsdekking(conn: sqlite3.Connection, oeren_pad: Path) -> tuple[CreboDe
             sleutel,
             {"display": r["display_naam"], "opleiding": r["opleiding"], "oer": False, "kd": False},
         )
-        if _oer_leesbaar(r["bestandspad"], oeren_pad):
+        if not info["oer"] and _oer_leesbaar(r["bestandspad"], oeren_pad):
             info["oer"] = True
         if crebo not in kd_cache:
             kd_cache[crebo] = bool(laad_kwalificatiedossier_tekst(crebo, r["cohort"]).strip())

@@ -59,6 +59,15 @@ def resolve_oer_pad(bestandspad: str) -> Path:
     return Path(os.environ.get("OEREN_PAD", "oeren")).resolve().parent / pad
 
 
+def _lees_md_broertje(bestandspad: Path, cap: int) -> str | None:
+    """Tekst van het naastliggende .md-bestand (gecapt), of None als het ontbreekt of leeg is."""
+    md_pad = bestandspad.with_suffix(".md")
+    if not md_pad.exists():
+        return None
+    md_tekst = md_pad.read_text(encoding="utf-8", errors="replace")
+    return md_tekst[:cap] if md_tekst.strip() else None
+
+
 def laad_oer_tekst(bestandspad: Path, cap: int = _MAX_OER_TEKST_TEKENS) -> str:
     """Laad de tekst van een OER of instellingsbreed document voor gebruik als chatcontext.
 
@@ -74,12 +83,7 @@ def laad_oer_tekst(bestandspad: Path, cap: int = _MAX_OER_TEKST_TEKENS) -> str:
     """
     if not bestandspad.exists():
         # Probeer het .md-broertje ook als het bronbestand zelf ontbreekt
-        md_pad = bestandspad.with_suffix(".md")
-        if md_pad.exists():
-            md_tekst = md_pad.read_text(encoding="utf-8", errors="replace")
-            if md_tekst.strip():
-                return md_tekst[:cap]
-        return ""
+        return _lees_md_broertje(bestandspad, cap) or ""
 
     suffix = bestandspad.suffix.lower()
 
@@ -90,11 +94,9 @@ def laad_oer_tekst(bestandspad: Path, cap: int = _MAX_OER_TEKST_TEKENS) -> str:
         # Voorkeur: naastliggend .md-bestand van markitdown-conversie — maar alleen als
         # het écht inhoud heeft. Een leeg .md (bv. mislukte conversie van een gescande
         # PDF) mag de pdfplumber-fallback niet blokkeren.
-        md_pad = bestandspad.with_suffix(".md")
-        if md_pad.exists():
-            md_tekst = md_pad.read_text(encoding="utf-8", errors="replace")
-            if md_tekst.strip():
-                return md_tekst[:cap]
+        md_tekst = _lees_md_broertje(bestandspad, cap)
+        if md_tekst:
+            return md_tekst
         # Fallback: pdfplumber
         try:
             import pdfplumber

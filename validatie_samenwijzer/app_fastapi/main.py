@@ -406,7 +406,8 @@ async def api_chat(request: Request):
     systeem = s.oer_systeem
     heeft_oer = bool(s.oer_ids)
     domeinen = s.domeinen or None
-    instellingen = _instellingen(request)
+    # Alleen de intake-modus gebruikt de lijst; andere modi besparen de OER-tabelscan.
+    instellingen = [] if systeem or heeft_oer else _instellingen(request)
     deps = deps_van(request)
     ai_client = deps.ai_client
 
